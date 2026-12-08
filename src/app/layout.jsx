@@ -14,6 +14,7 @@ const geistMono = Geist_Mono({
 export const metadata = {
   title: "Orbit",
   description: "Calendar, tasks, reminders, notes, habits and an AI assistant",
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({ children }) {
