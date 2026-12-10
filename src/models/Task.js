@@ -9,7 +9,9 @@ const taskSchema = new mongoose.Schema(
     notes: { type: String, default: "" },
     done: { type: Boolean, default: false },
     priority: { type: String, enum: ["low", "medium", "high"], default: "medium" },
-    dueDate: { type: Date }, // optional
+    // Optional. A plain day as "YYYY-MM-DD" text, like Habit's dates: a due day has no
+    // time, and storing a full Date could shift it to the day before in some time zones.
+    dueDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
   },
   { timestamps: true } // adds createdAt and updatedAt automatically
 );
