@@ -1,7 +1,9 @@
 // Desktop navigation (hidden on small screens via "hidden md:flex").
 // This is a Server Component (no "use client"): it just lays things out.
 // Only the small NavLink pieces inside it run in the browser.
+import { Suspense } from "react";
 import NavLink from "./NavLink";
+import UserMenu from "./UserMenu";
 import { navItems, settingsItem } from "./nav-items";
 
 export default function Sidebar() {
@@ -18,6 +20,11 @@ export default function Sidebar() {
       </nav>
 
       <NavLink href={settingsItem.href} />
+
+      {/* UserMenu reads the login cookie, so it loads separately; until then an empty space of the same height holds its place. */}
+      <Suspense fallback={<div className="mt-2 h-[49px]" />}>
+        <UserMenu />
+      </Suspense>
     </aside>
   );
 }

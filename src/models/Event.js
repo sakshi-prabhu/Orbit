@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 
 const eventSchema = new mongoose.Schema(
   {
+    // Who owns this record. Every query will filter by it, so users only see their own data.
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     title: { type: String, required: true, trim: true, maxlength: 200 },
     description: { type: String, default: "" },
     start: { type: Date, required: true },
@@ -22,7 +24,7 @@ const eventSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// The calendar asks "which events fall in this week?", so index by start time.
-eventSchema.index({ start: 1 });
+// The calendar asks "which of MY events fall in this week?", so index by user, then start time.
+eventSchema.index({ userId: 1, start: 1 });
 
 export default mongoose.models.Event || mongoose.model("Event", eventSchema);

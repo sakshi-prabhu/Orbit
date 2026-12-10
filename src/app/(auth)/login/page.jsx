@@ -1,3 +1,7 @@
+import AuthForm from "@/components/auth/AuthForm";
+
+export const metadata = { title: "Log in · Orbit" };
+
 export default function LoginPage() {
-  return <h1 className="text-2xl font-semibold">Login</h1>;
+  return <AuthForm mode="login" />;
 }

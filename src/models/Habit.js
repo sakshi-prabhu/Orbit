@@ -6,6 +6,8 @@ import mongoose from "mongoose";
 
 const habitSchema = new mongoose.Schema(
   {
+    // Who owns this record. Every query will filter by it, so users only see their own data.
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
     name: { type: String, required: true, trim: true, maxlength: 100 },
     // Dates as "YYYY-MM-DD" text. Plain dates avoid time-zone surprises:
     // "2026-12-10" means the same day wherever the server runs.
