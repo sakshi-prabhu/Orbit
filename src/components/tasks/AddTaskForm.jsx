@@ -4,6 +4,7 @@
 import { useActionState } from "react";
 import { Plus } from "lucide-react";
 import { addTask } from "@/app/actions/tasks";
+import { dayString } from "@/lib/utils/dates";
 
 export default function AddTaskForm() {
   const [state, action, pending] = useActionState(addTask, undefined);
@@ -34,6 +35,10 @@ export default function AddTaskForm() {
           type="date"
           name="dueDate"
           aria-label="Due date"
+          // min = earliest day the picker allows: today. It's set when the user
+          // opens the picker, using their own clock (the server's "today" can differ).
+          onFocus={(e) => (e.target.min = dayString())}
+          onPointerDown={(e) => (e.target.min = dayString())}
           className="rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700"
         />
         <button

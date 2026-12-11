@@ -20,7 +20,11 @@ export default function TaskBoard({ tasks }) {
   const [shownTasks, applyOptimistic] = useOptimistic(tasks, (current, change) =>
     change.type === "delete"
       ? current.filter((t) => t.id !== change.id)
-      : current.map((t) => (t.id === change.id ? { ...t, done: change.done } : t))
+      : current.map((t) =>
+          t.id === change.id
+            ? { ...t, done: change.done, completedAt: change.done ? new Date().toISOString() : null }
+            : t
+        )
   );
 
   function toggle(task) {
@@ -60,6 +64,12 @@ export default function TaskBoard({ tasks }) {
           </button>
         ))}
       </div>
+
+      {filter === "done" && (
+        <p className="px-1 text-xs text-zinc-500">
+          Finished tasks are kept for 15 days, then removed automatically.
+        </p>
+      )}
 
       {visible.length === 0 ? (
         <p className="py-10 text-center text-sm text-zinc-500">

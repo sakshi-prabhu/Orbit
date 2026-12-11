@@ -1,6 +1,7 @@
 "use client";
 // One row in the task list: checkbox, title, priority and due day, delete button.
 import { Trash2 } from "lucide-react";
+import { dayString } from "@/lib/utils/dates";
 
 const PRIORITY_STYLES = {
   high: "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400",
@@ -26,6 +27,9 @@ export default function TaskItem({ task, onToggle, onDelete }) {
         {due && !task.done && (
           <p className={`text-xs ${due.overdue ? "text-red-600" : "text-zinc-500"}`}>{due.label}</p>
         )}
+        {task.done && task.completedAt && (
+          <p className="text-xs text-zinc-400">{describeRemoval(task.completedAt)}</p>
+        )}
       </div>
 
       <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${PRIORITY_STYLES[task.priority]}`}>
@@ -46,21 +50,22 @@ export default function TaskItem({ task, onToggle, onDelete }) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-// Today's date as "YYYY-MM-DD" in the viewer's own time zone.
-function todayString(offsetDays = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 // "2026-12-12" -> { label: "Due 12 Dec", overdue: false }
 function describeDue(dueDate) {
   if (!dueDate) return null;
-  const today = todayString();
+  const today = dayString();
   if (dueDate === today) return { label: "Due today", overdue: false };
-  if (dueDate === todayString(1)) return { label: "Due tomorrow", overdue: false };
+  if (dueDate === dayString(1)) return { label: "Due tomorrow", overdue: false };
   const [, m, d] = dueDate.split("-");
   const label = `${Number(d)} ${MONTHS[Number(m) - 1]}`;
   return dueDate < today ? { label: `Overdue · ${label}`, overdue: true } : { label: `Due ${label}`, overdue: false };
+}
+
+// Finished tasks are deleted 15 days after they were ticked (see the Task model).
+const KEEP_DAYS = 15;
+function describeRemoval(completedAt) {
+  const msLeft = new Date(completedAt).getTime() + KEEP_DAYS * 24 * 60 * 60 * 1000 - Date.now();
+  const daysLeft = Math.ceil(msLeft / (24 * 60 * 60 * 1000));
+  if (daysLeft <= 1) return "Removed within a day";
+  return `Removed in ${daysLeft} days`;
 }

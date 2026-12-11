@@ -15,6 +15,7 @@ import * as z from "zod";
 import { cacheLife, cacheTag } from "next/cache";
 import { connectDB } from "@/lib/db/connect";
 import Task from "@/models/Task";
+import { dayString } from "@/lib/utils/dates";
 
 export const tasksTag = (userId) => `tasks:${userId}`;
 
@@ -28,6 +29,7 @@ function toPlain(doc) {
     priority: doc.priority,
     dueDate: doc.dueDate ?? null,
     createdAt: doc.createdAt.toISOString(),
+    completedAt: doc.completedAt ? doc.completedAt.toISOString() : null,
   };
 }
 
@@ -62,9 +64,16 @@ function compareTasks(a, b) {
 // --- Checking input ----------------------------------------------------------
 
 // An empty date box sends "", which we treat as "no due day".
+// A due day can't be in the past. The server doesn't know the user's time zone,
+// and somewhere in the world it's still yesterday, so we allow one day of slack.
+// (The date picker in the browser already stops past days using the user's own clock.)
 const dueDate = z.preprocess(
   (v) => (v === "" ? null : v),
-  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Use a YYYY-MM-DD date." }).nullable()
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Use a YYYY-MM-DD date." })
+    .refine((v) => v >= dayString(-1), { error: "The due date can't be in the past." })
+    .nullable()
 );
 
 const NewTaskSchema = z.object({
@@ -102,9 +111,15 @@ export async function updateTask(userId, taskId, changes) {
 
   // A null due day means "remove it", which MongoDB does with $unset.
   const { dueDate, ...rest } = parsed.data;
-  const update = { $set: rest };
-  if (dueDate === null) update.$unset = { dueDate: 1 };
+  const update = { $set: rest, $unset: {} };
+  if (dueDate === null) update.$unset.dueDate = 1;
   else if (dueDate !== undefined) update.$set.dueDate = dueDate;
+
+  // Ticking a task starts its 15-day countdown (see completedAt in the Task model);
+  // unticking it stops the countdown, so it's kept again until deleted.
+  if (rest.done === true) update.$set.completedAt = new Date();
+  if (rest.done === false) update.$unset.completedAt = 1;
+  if (Object.keys(update.$unset).length === 0) delete update.$unset;
 
   await connectDB();
   // Matching on BOTH _id and userId: someone else's task id simply isn't found.

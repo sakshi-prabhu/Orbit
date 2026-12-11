@@ -12,6 +12,11 @@ const taskSchema = new mongoose.Schema(
     // Optional. A plain day as "YYYY-MM-DD" text, like Habit's dates: a due day has no
     // time, and storing a full Date could shift it to the day before in some time zones.
     dueDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
+    // When the task was ticked off; empty while it's still open.
+    // `expires` makes a MongoDB "TTL index": MongoDB checks about once a minute and
+    // deletes any task whose completedAt is more than 15 days old. Open tasks have
+    // no completedAt, so they are never removed automatically, only by the user.
+    completedAt: { type: Date, expires: "15d" },
   },
   { timestamps: true } // adds createdAt and updatedAt automatically
 );
