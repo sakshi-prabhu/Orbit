@@ -23,11 +23,12 @@ export default function AddTaskForm() {
           name="priority"
           defaultValue="medium"
           aria-label="Priority"
-          className="rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700"
+          // A solid background (not transparent) so the open list always has readable colors.
+          className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
+          <option value="low" className="bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">Low</option>
+          <option value="medium" className="bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">Medium</option>
+          <option value="high" className="bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">High</option>
         </select>
         <input
           type="date"

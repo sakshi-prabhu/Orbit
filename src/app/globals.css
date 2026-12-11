@@ -3,6 +3,9 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Tells the browser this page has light and dark looks, so its own built-in
+     parts (dropdown lists, date pickers, scrollbars) follow the same theme. */
+  color-scheme: light dark;
 }
 
 @theme inline {
