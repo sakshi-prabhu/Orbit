@@ -16,11 +16,15 @@ import * as z from "zod";
 import { cacheLife, cacheTag } from "next/cache";
 import { connectDB } from "@/lib/db/connect";
 import Event from "@/models/Event";
+import { deleteEventReminders, setEventReminder } from "@/lib/data/reminders";
 import { addDays } from "@/lib/utils/dates";
+import { REMIND_OPTIONS } from "@/lib/utils/remind-options";
 
 export const eventsTag = (userId) => `events:${userId}`;
 
 export const EVENT_COLORS = ["blue", "green", "red", "amber", "purple"];
+
+const REMIND_MINUTES = REMIND_OPTIONS.map((o) => o.minutes);
 
 function toPlain(doc) {
   return {
@@ -31,6 +35,7 @@ function toPlain(doc) {
     end: doc.end.toISOString(),
     allDay: doc.allDay,
     color: EVENT_COLORS.includes(doc.color) ? doc.color : "blue",
+    remindBefore: doc.remindBefore ?? null,
   };
 }
 
@@ -71,6 +76,13 @@ const EventSchema = z
     start: z.string(),
     end: z.string(),
     color: z.enum(EVENT_COLORS).optional().default("blue"),
+    // null = no reminder. Must be one of the choices the form offers.
+    remindBefore: z
+      .number()
+      .refine((n) => REMIND_MINUTES.includes(n), { error: "Pick a reminder from the list." })
+      .nullable()
+      .optional()
+      .default(null),
   })
   // Turn the start/end text into real Dates, checking them on the way.
   .transform((v, ctx) => {
@@ -90,7 +102,8 @@ const EventSchema = z
       ctx.addIssue({ code: "custom", path: ["end"], message: "The event can't end before it starts." });
       return z.NEVER;
     }
-    return { ...v, start, end };
+    // All-day events can't have a reminder (no start time to count back from).
+    return { ...v, start, end, remindBefore: v.allDay ? null : v.remindBefore };
   });
 
 function parse(input) {
@@ -99,6 +112,9 @@ function parse(input) {
 }
 
 // --- Writing ---------------------------------------------------------------
+//
+// Every change also updates the event's reminder (see src/lib/data/reminders.js),
+// so callers must refresh the reminders cache as well as the events cache.
 
 // Returns { event } or { errors }.
 export async function createEvent(userId, input) {
@@ -107,6 +123,7 @@ export async function createEvent(userId, input) {
 
   await connectDB();
   const doc = await Event.create({ ...data, userId });
+  await setEventReminder(userId, doc);
   return { event: toPlain(doc) };
 }
 
@@ -125,6 +142,7 @@ export async function updateEvent(userId, eventId, input) {
   if (!doc) return { notFound: true };
   doc.set(data);
   await doc.save();
+  await setEventReminder(userId, doc);
   return { event: toPlain(doc) };
 }
 
@@ -133,5 +151,6 @@ export async function deleteEvent(userId, eventId) {
   if (!mongoose.isValidObjectId(eventId)) return { notFound: true };
   await connectDB();
   const { deletedCount } = await Event.deleteOne({ _id: eventId, userId });
+  if (deletedCount) await deleteEventReminders(userId, eventId);
   return deletedCount ? { deleted: true } : { notFound: true };
 }

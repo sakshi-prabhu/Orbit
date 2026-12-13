@@ -4,6 +4,7 @@
 // PUT (not PATCH) because start, end and allDay only make sense together,
 // so you always send the full event.
 import { revalidateTag } from "next/cache";
+import { remindersTag } from "@/lib/data/reminders";
 import { requireUserId } from "@/lib/auth/dal";
 import { deleteEvent, eventsTag, updateEvent } from "@/lib/data/events";
 
@@ -23,6 +24,7 @@ export async function PUT(request, { params }) {
   if (result.errors) return Response.json({ errors: result.errors }, { status: 400 });
 
   revalidateTag(eventsTag(userId), { expire: 0 });
+  revalidateTag(remindersTag(userId), { expire: 0 });
   return Response.json({ event: result.event });
 }
 
@@ -35,5 +37,6 @@ export async function DELETE(request, { params }) {
   if (result.notFound) return notFound();
 
   revalidateTag(eventsTag(userId), { expire: 0 });
+  revalidateTag(remindersTag(userId), { expire: 0 });
   return new Response(null, { status: 204 });
 }

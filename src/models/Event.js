@@ -20,6 +20,9 @@ const eventSchema = new mongoose.Schema(
     },
     allDay: { type: Boolean, default: false },
     color: { type: String, default: "blue" },
+    // "Remind me N minutes before it starts". Empty = no reminder.
+    // Only for timed events: an all-day event has no start time to count back from.
+    remindBefore: { type: Number, min: 0 },
   },
   { timestamps: true }
 );

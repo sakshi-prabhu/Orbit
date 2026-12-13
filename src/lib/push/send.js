@@ -1,0 +1,127 @@
+// Sending push notifications, with the free `web-push` library.
+//
+// How a notification gets to you:
+//   1. Your browser subscribed (see src/models/PushSubscription.js) and gave us
+//      an endpoint URL at its push service, plus keys.
+//   2. web-push encrypts our message with those keys and signs the request with
+//      our VAPID private key (so the push service knows it really comes from Orbit).
+//   3. The push service wakes up your browser, which runs public/sw.js,
+//      which shows the notification.
+import "server-only";
+import { sendNotification, setVapidDetails } from "web-push";
+import * as z from "zod";
+import { connectDB } from "@/lib/db/connect";
+import PushSubscription from "@/models/PushSubscription";
+import Reminder from "@/models/Reminder";
+
+let ready = false;
+function setup() {
+  if (ready) return;
+  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  if (!publicKey || !privateKey) {
+    throw new Error("VAPID keys are missing. Add them to .env.local (see .env.example).");
+  }
+  setVapidDetails(process.env.VAPID_SUBJECT || "mailto:admin@orbit.local", publicKey, privateKey);
+  ready = true;
+}
+
+// --- Subscriptions ---------------------------------------------------------------
+
+// What the browser sends us: sub.toJSON() from the Push API.
+const SubscriptionSchema = z.object({
+  // https only: a real push service is always https, and this stops anyone
+  // pointing our server at some other address.
+  endpoint: z.url({ protocol: /^https$/ }),
+  keys: z.object({ p256dh: z.string().min(1), auth: z.string().min(1) }),
+});
+
+// Save (or move to this user) a browser's subscription. Returns { ok } or { error }.
+export async function saveSubscription(userId, input) {
+  const parsed = SubscriptionSchema.safeParse(input);
+  if (!parsed.success) return { error: "That isn't a valid push subscription." };
+
+  await connectDB();
+  // "upsert": update the row with this endpoint, or create it if there isn't one.
+  await PushSubscription.updateOne(
+    { endpoint: parsed.data.endpoint },
+    { $set: { userId, keys: parsed.data.keys } },
+    { upsert: true }
+  );
+  return { ok: true };
+}
+
+export async function removeSubscription(userId, endpoint) {
+  if (typeof endpoint !== "string") return;
+  await connectDB();
+  await PushSubscription.deleteOne({ userId, endpoint });
+}
+
+// --- Sending ---------------------------------------------------------------------
+
+// Send one notification to every browser this user has subscribed.
+// payload: { title, body, url, tag } (read by public/sw.js).
+// Returns how many browsers accepted it.
+export async function pushToUser(userId, payload) {
+  setup();
+  await connectDB();
+  const subs = await PushSubscription.find({ userId }).lean();
+
+  const results = await Promise.all(
+    subs.map(async (sub) => {
+      try {
+        // TTL: if the device is off, the push service keeps trying for 1 hour.
+        await sendNotification(
+          { endpoint: sub.endpoint, keys: sub.keys },
+          JSON.stringify(payload),
+          { TTL: 60 * 60 }
+        );
+        return true;
+      } catch (err) {
+        // 404/410 = this subscription is dead (you turned notifications off,
+        // cleared site data...). Forget it so we stop trying.
+        if (err.statusCode === 404 || err.statusCode === 410) {
+          await PushSubscription.deleteOne({ _id: sub._id });
+        } else {
+          console.error("[push] could not send:", err.statusCode ?? "", err.body || err.message);
+        }
+        return false;
+      }
+    })
+  );
+  return results.filter(Boolean).length;
+}
+
+// The job the timer runs every minute: send every reminder that is due.
+// Returns { sent, userIds } so the caller can refresh those users' pages.
+export async function sendDueReminders() {
+  await connectDB();
+  const now = new Date();
+  const due = await Reminder.find({ sent: false, remindAt: { $lte: now } })
+    .sort({ remindAt: 1 })
+    .limit(100) // anything left over goes out on the next run, a minute later
+    .lean();
+
+  const userIds = new Set();
+  let sent = 0;
+  for (const reminder of due) {
+    // "Claim" the reminder before sending: only update it if it is STILL unsent.
+    // If two timers ever run at once, only one of them wins, so you never get
+    // the same reminder twice.
+    const claim = await Reminder.updateOne(
+      { _id: reminder._id, sent: false },
+      { $set: { sent: true, sentAt: now } }
+    );
+    if (claim.modifiedCount === 0) continue;
+
+    userIds.add(reminder.userId.toString());
+    await pushToUser(reminder.userId, {
+      title: "Orbit reminder",
+      body: reminder.message,
+      url: reminder.eventId ? "/calendar" : "/reminders",
+      tag: reminder._id.toString(),
+    });
+    sent++;
+  }
+  return { sent, userIds: [...userIds] };
+}

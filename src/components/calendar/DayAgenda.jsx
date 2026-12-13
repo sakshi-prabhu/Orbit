@@ -1,7 +1,7 @@
 "use client";
 // The selected day, in full: its events (click one to edit) and the tasks due that day.
 import Link from "next/link";
-import { CheckSquare, Plus, Square } from "lucide-react";
+import { Bell, CheckSquare, Plus, Square } from "lucide-react";
 import { COLOR_STYLES } from "./colors";
 import { formatTime } from "./MonthGrid";
 
@@ -35,7 +35,10 @@ export default function DayAgenda({ day, items, onAddEvent, onOpenEvent }) {
                 <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${COLOR_STYLES[event.color].dot}`} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{event.title}</span>
-                  <span className="block text-xs text-zinc-500">{describeTime(event, day)}</span>
+                  <span className="flex items-center gap-1 text-xs text-zinc-500">
+                    {describeTime(event, day)}
+                    {event.remindBefore != null && <Bell size={12} aria-label="Has a reminder" />}
+                  </span>
                 </span>
               </button>
             </li>

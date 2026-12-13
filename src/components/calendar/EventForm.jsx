@@ -3,10 +3,11 @@
 //   <EventForm day="2026-12-11" />   -> new event on that day
 //   <EventForm event={event} />      -> edit that event
 import { useEffect, useState, useTransition } from "react";
-import { Trash2, X } from "lucide-react";
+import { Bell, Trash2, X } from "lucide-react";
 import { COLOR_NAMES, COLOR_STYLES } from "./colors";
 import { removeEvent, saveEvent } from "@/app/actions/events";
 import { localDayOf } from "@/lib/utils/dates";
+import { REMIND_OPTIONS } from "@/lib/utils/remind-options";
 
 const INPUT =
   "w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
@@ -45,6 +46,8 @@ export default function EventForm({ event, day, onClose }) {
       color: v.color,
       start: v.allDay ? v.startDay : toTimestamp(v.startDay, v.startTime),
       end: v.allDay ? v.endDay : toTimestamp(v.endDay, v.endTime),
+      // The <select> gives text: "" = no reminder, "15" = 15 minutes before.
+      remindBefore: v.allDay || v.remindBefore === "" ? null : Number(v.remindBefore),
     };
     startTransition(async () => {
       const result = await saveEvent(payload);
@@ -116,6 +119,22 @@ export default function EventForm({ event, day, onClose }) {
           )}
         </div>
 
+        {/* All-day events have no start time to count back from, so no reminder for them. */}
+        {!values.allDay && (
+          <label className="flex items-center gap-2">
+            <Bell size={16} className="shrink-0 text-zinc-500" />
+            <span className="sr-only">Remind me</span>
+            <select value={values.remindBefore} onChange={(e) => change("remindBefore", e.target.value)} className={INPUT}>
+              <option value="">No reminder</option>
+              {REMIND_OPTIONS.map((o) => (
+                <option key={o.minutes} value={o.minutes}>
+                  Remind me {o.label.toLowerCase()}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-zinc-500">Colour</span>
           {COLOR_NAMES.map((c) => (
@@ -175,7 +194,7 @@ export default function EventForm({ event, day, onClose }) {
 // What the form starts with: the event's current details, or sensible defaults.
 function startingValues(event, day) {
   if (!event) {
-    return { title: "", description: "", allDay: false, color: "blue", startDay: day, endDay: day, startTime: "09:00", endTime: "10:00" };
+    return { title: "", description: "", allDay: false, color: "blue", startDay: day, endDay: day, startTime: "09:00", endTime: "10:00", remindBefore: "" };
   }
   const start = new Date(event.start);
   const end = new Date(event.end);
@@ -189,6 +208,7 @@ function startingValues(event, day) {
     endDay: event.allDay ? event.end.slice(0, 10) : localDayOf(end),
     startTime: event.allDay ? "09:00" : hhmm(start),
     endTime: event.allDay ? "10:00" : hhmm(end),
+    remindBefore: event.remindBefore == null ? "" : String(event.remindBefore),
   };
 }
 

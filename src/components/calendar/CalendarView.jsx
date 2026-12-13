@@ -1,20 +1,15 @@
 "use client";
 // The interactive calendar: month grid + the selected day's list + the event form.
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import MonthGrid from "./MonthGrid";
 import DayAgenda from "./DayAgenda";
 import EventForm from "./EventForm";
 import { dayString, localDayOf } from "@/lib/utils/dates";
-
-// true once we're running in the browser, false while the server renders.
-// "Today" and the local day of a timed event depend on the user's time zone,
-// which only the browser knows, so we wait for it before drawing the grid.
-const noSubscribe = () => () => {};
-function useIsBrowser() {
-  return useSyncExternalStore(noSubscribe, () => true, () => false);
-}
+import { useIsBrowser } from "@/hooks/useIsBrowser";
 
 export default function CalendarView({ month, days, events, tasks }) {
+  // "Today" and the local day of a timed event depend on the user's time zone,
+  // so we wait for the browser before drawing the grid.
   const isBrowser = useIsBrowser();
   if (!isBrowser) return <CalendarSkeleton />;
   return <Calendar month={month} days={days} events={events} tasks={tasks} />;

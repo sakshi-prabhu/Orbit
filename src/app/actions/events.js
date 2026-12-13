@@ -2,11 +2,18 @@
 // Server actions for the Calendar page. Same three steps as actions/tasks.js:
 //   1. find out who is logged in (never trusting an id from the browser),
 //   2. call the data layer in src/lib/data/events.js,
-//   3. call updateTag() so the calendar re-renders with fresh data.
+//   3. call updateTag() so the calendar (and the Reminders page, since an
+//      event can carry a reminder) re-render with fresh data.
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
 import { requireUserId } from "@/lib/auth/dal";
 import { createEvent, deleteEvent, eventsTag, updateEvent } from "@/lib/data/events";
+import { remindersTag } from "@/lib/data/reminders";
+
+function refresh(userId) {
+  updateTag(eventsTag(userId));
+  updateTag(remindersTag(userId));
+}
 
 async function currentUserId() {
   const userId = await requireUserId();
@@ -15,7 +22,7 @@ async function currentUserId() {
 }
 
 // Called from the event form with a plain object:
-//   saveEvent({ id?, title, description, allDay, start, end, color })
+//   saveEvent({ id?, title, description, allDay, start, end, color, remindBefore })
 // With an id it changes that event; without one it makes a new event.
 export async function saveEvent(input) {
   const userId = await currentUserId();
@@ -24,13 +31,13 @@ export async function saveEvent(input) {
   if (result.errors) return { errors: result.errors };
   if (result.notFound) return { errors: { title: ["This event no longer exists."] } };
 
-  updateTag(eventsTag(userId));
+  refresh(userId);
   return { ok: true };
 }
 
 export async function removeEvent(eventId) {
   const userId = await currentUserId();
   const result = await deleteEvent(userId, eventId);
-  updateTag(eventsTag(userId));
+  refresh(userId);
   return result;
 }
