@@ -4,8 +4,9 @@
 // Saving uses the same server actions as the normal pages, with the same checks.
 import { useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { Bell, CalendarDays, Check, CheckSquare, StickyNote } from "lucide-react";
+import { Bell, CalendarDays, Check, CheckSquare, Flame, StickyNote } from "lucide-react";
 import { saveEvent } from "@/app/actions/events";
+import { addHabit } from "@/app/actions/habits";
 import { saveNote } from "@/app/actions/notes";
 import { addReminder } from "@/app/actions/reminders";
 import { addTask } from "@/app/actions/tasks";
@@ -50,6 +51,17 @@ const KINDS = {
     details: (s) => [dayLabel(s.day), s.time],
     save: (s) => addReminder({ message: s.message, remindAt: moment(s.day, s.time).toISOString() }),
   },
+  habit: {
+    label: "Habit",
+    fields: [],
+    icon: Flame,
+    details: () => ["Every day"],
+    save: (s) => {
+      const form = new FormData();
+      form.set("name", s.name);
+      return addHabit(undefined, form);
+    },
+  },
   note: {
     label: "Note",
     fields: [],
@@ -90,7 +102,7 @@ export default function SuggestionCard({ suggestion, onChange }) {
       <div className="flex items-start gap-3">
         <Icon size={18} className="mt-0.5 shrink-0 text-indigo-600 dark:text-indigo-400" aria-label={label} />
         <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-medium">{suggestion.title || suggestion.message || "Untitled"}</p>
+          <p className="break-words text-sm font-medium">{suggestion.title || suggestion.message || suggestion.name || "Untitled"}</p>
           <p className="line-clamp-6 whitespace-pre-line break-words text-xs text-zinc-500">
             {label}
             {!incomplete && ` · ${details(suggestion).filter(Boolean).join(" · ")}`}

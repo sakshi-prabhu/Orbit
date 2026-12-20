@@ -28,6 +28,7 @@ export const SUGGESTIONS = {
     })
     .refine((e) => !e.startTime || !e.endTime || e.endTime >= e.startTime, { error: "must not be before startTime", path: ["endTime"] }),
   reminder: z.object({ message: z.string().trim().min(1).max(300), day, time }),
+  habit: z.object({ name: z.string().trim().min(1).max(100) }),
   note: z.object({ title: z.string().trim().max(200), content: z.string().max(10_000) }),
 };
 
@@ -43,7 +44,7 @@ function tool(kind, description, properties, required) {
 export const suggestTools = [
   tool(
     "task",
-    "Add a to-do. Use for things to get done.",
+    "Add a to-do. Use for things to get done once.",
     {
       title: text("Short title, without the date"),
       dueDate: text("YYYY-MM-DD. Leave out if the user gave no day."),
@@ -73,5 +74,6 @@ export const suggestTools = [
     },
     ["message"]
   ),
+  tool("habit", "Add a habit: something to do every day, such as walking, reading or practising.", { name: text("Short name, such as 'Walk'") }, ["name"]),
   tool("note", "Save a note.", { title: text("Short title"), content: text("The full text of the note") }, ["title", "content"]),
 ];

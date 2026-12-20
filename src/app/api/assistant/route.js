@@ -17,7 +17,7 @@ const status = z.enum(["new", "added", "dismissed"]);
 // A card can be half edited (say, its day cleared) while the user asks something
 // else, so incomplete ones are left out instead of refusing the whole question.
 const Suggestions = z
-  .array(z.looseObject({ kind: z.enum(["task", "event", "reminder", "note"]), status }))
+  .array(z.looseObject({ kind: z.enum(["task", "event", "reminder", "habit", "note"]), status }))
   .max(20)
   .transform((list) =>
     list.flatMap(({ kind, status, ...fields }) => {
