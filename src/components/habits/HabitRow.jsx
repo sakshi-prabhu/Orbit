@@ -1,5 +1,6 @@
 "use client";
-// One habit: its name, streak, buttons, and the last 7 days to tick.
+// One habit: its name, streak, buttons, and the last 7 days.
+// Only today can be ticked. The other days just show what you did.
 import { useState } from "react";
 import { Archive, Check, Flame, Pencil, Trash2 } from "lucide-react";
 import { addDays } from "@/lib/utils/dates";
@@ -45,7 +46,7 @@ export default function HabitRow({ habit, today, onChange, onDelete }) {
             <button onClick={() => setRenaming(true)} aria-label={`Rename "${habit.name}"`} title="Rename" className={ICON_BUTTON}>
               <Pencil size={16} />
             </button>
-            <button onClick={() => onChange({ archived: true })} aria-label={`Archive "${habit.name}"`} title="Archive" className={ICON_BUTTON}>
+            <button onClick={() => onChange({ archived: true })} aria-label={`Archive "${habit.name}"`} title="Archive: hide it, but keep its history" className={ICON_BUTTON}>
               <Archive size={16} />
             </button>
             <button onClick={onDelete} aria-label={`Delete "${habit.name}"`} title="Delete" className={`${ICON_BUTTON} hover:text-red-600`}>
@@ -59,29 +60,38 @@ export default function HabitRow({ habit, today, onChange, onDelete }) {
         <div className="flex gap-1.5">
           {week.map((day) => {
             const done = habit.completions.includes(day);
+            const date = dayLabel(day, { weekday: "long", day: "numeric", month: "long" });
+            if (day === today) {
+              return (
+                <button
+                  key={day}
+                  onClick={() => onChange({ day, done: !done })}
+                  aria-pressed={done}
+                  aria-label={`${habit.name}, today, ${date}`}
+                  className="flex flex-col items-center gap-1"
+                >
+                  <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">Today</span>
+                  <span
+                    className={`flex h-8 w-8 items-center justify-center rounded-full border ${
+                      done ? "border-indigo-600 bg-indigo-600 text-white" : "border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-500/10"
+                    }`}
+                  >
+                    {done && <Check size={16} />}
+                  </span>
+                </button>
+              );
+            }
             return (
-              <button
-                key={day}
-                onClick={() => onChange({ day, done: !done })}
-                aria-pressed={done}
-                aria-label={`${habit.name}, ${dayLabel(day, { weekday: "long", day: "numeric", month: "long" })}`}
-                className="flex flex-col items-center gap-1"
-              >
-                <span className={`text-xs ${day === today ? "font-semibold text-indigo-600 dark:text-indigo-400" : "text-zinc-500"}`}>
-                  {day === today ? "Today" : dayLabel(day, { weekday: "short" })}
-                </span>
+              <div key={day} role="img" aria-label={`${date}: ${done ? "done" : "not done"}`} className="flex flex-col items-center gap-1">
+                <span className="text-xs text-zinc-500">{dayLabel(day, { weekday: "short" })}</span>
                 <span
-                  className={`flex h-8 w-8 items-center justify-center rounded-full border ${
-                    done
-                      ? "border-indigo-600 bg-indigo-600 text-white"
-                      : day === today
-                        ? "border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-500/10"
-                        : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                  className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                    done ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300" : "bg-zinc-100 dark:bg-zinc-900"
                   }`}
                 >
                   {done && <Check size={16} />}
                 </span>
-              </button>
+              </div>
             );
           })}
         </div>

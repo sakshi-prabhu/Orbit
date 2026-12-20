@@ -39,7 +39,15 @@ function Habits({ habits }) {
     });
   }
 
-  const change = (id, changes) => run(id, changes, () => changeHabit(id, changes));
+  function change(id, changes) {
+    // The page was left open past midnight: "today" on screen is really yesterday.
+    // Showing the message also redraws the page with the right day.
+    if (changes.day && changes.day !== dayString()) {
+      setError("It's a new day! The page now shows today, so tick it again.");
+      return;
+    }
+    run(id, changes, () => changeHabit(id, changes));
+  }
 
   function remove(habit) {
     if (window.confirm(`Delete "${habit.name}" and its whole history? This can't be undone.`)) {

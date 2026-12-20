@@ -40,11 +40,12 @@ export async function listHabits(userId) {
 
 const name = z.string().trim().min(1, { error: "Give the habit a name." }).max(100, { error: "Keep the name under 100 characters." });
 
-// You can't tick a day that hasn't come yet. The server doesn't know the user's
-// time zone, and somewhere it's already tomorrow, so we allow one day of slack.
+// Only today can be ticked or unticked, so a streak always shows what really happened.
+// The server doesn't know the user's time zone, and their "today" can be a day before
+// or after the server's, so we allow one day of slack. The page itself is exact.
 const day = z.iso
   .date({ error: "Use a YYYY-MM-DD date." })
-  .refine((d) => d <= dayString(1), { error: "You can't tick a day in the future." });
+  .refine((d) => d >= dayString(-1) && d <= dayString(1), { error: "You can only tick today." });
 
 const NewHabitSchema = z.object({ name });
 
