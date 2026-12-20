@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUp, Plus, Square } from "lucide-react";
 import SuggestionCard from "./SuggestionCard";
 
-const EXAMPLES = ["What's on my week?", "Which tasks are overdue?", "Remind me to call mum tomorrow at 6 pm", "How are my habits going?"];
+const EXAMPLES = ["What's on my week?", "Remind me to call mum tomorrow at 6 pm", "How are my habits going?"];
 
 export default function Chat() {
   const router = useRouter();
@@ -79,7 +79,7 @@ export default function Chat() {
       {messages.length === 0 ? (
         <div className="flex flex-col gap-3 py-6">
           <p className="text-sm text-zinc-500">
-            Ask about your tasks, calendar, reminders, notes and habits, or ask me to add something. I run on your own
+            Ask about your tasks, calendar, reminders, notes and habits, or ask me to add something or tick it off. I run on your own
             computer, so nothing you write here leaves it. The first answer can take a while.
           </p>
           <div className="flex flex-wrap gap-2">
@@ -159,7 +159,7 @@ export default function Chat() {
         )}
       </form>
       <p className="text-center text-xs text-zinc-500">
-        The assistant can make mistakes. Nothing is added until you press Add on a card.
+        The assistant can make mistakes. Nothing changes until you confirm it on a card.
       </p>
       <div ref={end} />
     </div>
