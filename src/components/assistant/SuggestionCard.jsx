@@ -1,15 +1,16 @@
 "use client";
-// Something the assistant wants to add. Nothing is saved until you press Add.
+// Something the assistant wants to add or tick off. Nothing is saved until you confirm it.
 // The day and time can be corrected on the card first.
 // Saving uses the same server actions as the normal pages, with the same checks.
 import { useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { Bell, CalendarDays, Check, CheckSquare, Flame, StickyNote } from "lucide-react";
+import { Bell, CalendarDays, Check, CheckSquare, CircleCheck, Flame, StickyNote } from "lucide-react";
 import { saveEvent } from "@/app/actions/events";
-import { addHabit } from "@/app/actions/habits";
+import { addHabit, changeHabit } from "@/app/actions/habits";
 import { saveNote } from "@/app/actions/notes";
 import { addReminder } from "@/app/actions/reminders";
-import { addTask } from "@/app/actions/tasks";
+import { addTask, setTaskDone } from "@/app/actions/tasks";
+import { dayString } from "@/lib/utils/dates";
 
 // The browser turns a local day and time into an exact moment (it knows the time zone).
 const moment = (day, time) => new Date(`${day}T${time}`);
@@ -62,6 +63,16 @@ const KINDS = {
       return addHabit(undefined, form);
     },
   },
+  done: {
+    label: "Tick off",
+    button: "Mark as done",
+    confirmed: "Done",
+    declined: "Not changed",
+    fields: [],
+    icon: CircleCheck,
+    details: (s) => [s.what === "habit" ? "Habit, for today" : "Task"],
+    save: (s) => (s.what === "habit" ? changeHabit(s.id, { day: dayString(), done: true }) : setTaskDone(s.id, true)),
+  },
   note: {
     label: "Note",
     fields: [],
@@ -74,7 +85,7 @@ const KINDS = {
 export default function SuggestionCard({ suggestion, onChange }) {
   const [error, setError] = useState(null);
   const [pending, startTransition] = useTransition();
-  const { label, icon: Icon, fields, details, save } = KINDS[suggestion.kind];
+  const { label, icon: Icon, fields, details, save, button = "Add", confirmed = "Added", declined = "Not added" } = KINDS[suggestion.kind];
   const isNew = suggestion.status === "new";
   const incomplete = fields.some((f) => f.required && !suggestion[f.name]);
 
@@ -89,6 +100,7 @@ export default function SuggestionCard({ suggestion, onChange }) {
       try {
         const result = await save(suggestion);
         if (result.errors) setError(Object.values(result.errors).flat()[0]);
+        else if (result.notFound) setError("That no longer exists.");
         else onChange({ status: "added" });
       } catch (err) {
         unstable_rethrow(err); // a redirect to /login also arrives as an "error"; let Next.js handle it
@@ -127,16 +139,16 @@ export default function SuggestionCard({ suggestion, onChange }) {
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
       <div className="flex justify-end gap-2 text-sm font-medium">
         {suggestion.status === "added" && (
-          <p className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><Check size={16} /> Added</p>
+          <p className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><Check size={16} /> {confirmed}</p>
         )}
-        {suggestion.status === "dismissed" && <p className="text-zinc-500">Not added</p>}
+        {suggestion.status === "dismissed" && <p className="text-zinc-500">{declined}</p>}
         {isNew && (
           <>
             <button onClick={() => onChange({ status: "dismissed" })} disabled={pending} className="rounded-lg px-3 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">
               No thanks
             </button>
             <button onClick={add} disabled={pending || incomplete} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-white hover:bg-indigo-700 disabled:opacity-60">
-              {pending ? "Adding…" : "Add"}
+              {pending ? "Saving…" : button}
             </button>
           </>
         )}
