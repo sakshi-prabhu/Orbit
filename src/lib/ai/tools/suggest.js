@@ -1,4 +1,4 @@
-// The "suggest_..." tools: how the assistant adds things.
+// The "suggest_..." tools: how the assistant adds things and ticks them off.
 //
 // They DON'T save anything. Each one becomes a card on the page with an Add
 // button, and only the user's click saves it. Small models sometimes get a date
@@ -29,6 +29,8 @@ export const SUGGESTIONS = {
     .refine((e) => !e.startTime || !e.endTime || e.endTime >= e.startTime, { error: "must not be before startTime", path: ["endTime"] }),
   reminder: z.object({ message: z.string().trim().min(1).max(300), day, time }),
   habit: z.object({ name: z.string().trim().min(1).max(100) }),
+  // Ticking off a task, or a habit for today. find-done.js fills in which one.
+  done: z.object({ what: z.enum(["task", "habit"]), id: z.string().max(50), name: z.string().max(200) }),
   note: z.object({ title: z.string().trim().max(200), content: z.string().max(10_000) }),
 };
 
@@ -75,5 +77,11 @@ export const suggestTools = [
     ["message"]
   ),
   tool("habit", "Add a habit: something to do every day, such as walking, reading or practising.", { name: text("Short name, such as 'Walk'") }, ["name"]),
+  tool(
+    "done",
+    "Tick off an existing task or habit. Use when the user says they did or finished something, or asks to mark it as done.",
+    { name: text("What was done, in the user's words, such as 'electricity bill' or 'walk'") },
+    ["name"]
+  ),
   tool("note", "Save a note.", { title: text("Short title"), content: text("The full text of the note") }, ["title", "content"]),
 ];

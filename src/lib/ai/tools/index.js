@@ -1,6 +1,7 @@
 // Everything the assistant is able to do. The model can't touch the database:
 // it can only ask for one of these by name, and we decide what happens.
 import "server-only";
+import { findDone } from "./find-done";
 import { LookUpArgs, lookUp, lookUpTool } from "./look-up";
 import { SUGGESTIONS, suggestTools } from "./suggest";
 import { dayIn, timeIn } from "./when";
@@ -15,6 +16,13 @@ export async function runTool(name, args, context) {
     const parsed = LookUpArgs.safeParse(args);
     if (!parsed.success) return { result: explain(parsed.error) };
     return { result: await lookUp(parsed.data, context) };
+  }
+
+  if (name === "suggest_done") {
+    if (typeof args.name !== "string" || !args.name.trim()) return { result: "Error: name is missing." };
+    const { match, problem } = await findDone(args.name, context);
+    if (problem) return { result: problem };
+    return { result: "Shown to the user. Not ticked off until they confirm.", suggestion: { kind: "done", ...match } };
   }
 
   const kind = name.replace(/^suggest_/, "");
