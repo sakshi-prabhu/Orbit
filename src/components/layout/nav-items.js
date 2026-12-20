@@ -12,12 +12,13 @@ import {
 } from "lucide-react";
 
 export const navItems = [
+  // First, because it can look things up and add things for all the other pages.
+  { href: "/assistant", label: "Assistant", icon: Sparkles },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/reminders", label: "Reminders", icon: Bell },
   { href: "/notes", label: "Notes", icon: StickyNote },
   { href: "/habits", label: "Habits", icon: Flame },
-  { href: "/assistant", label: "Assistant", icon: Sparkles },
 ];
 
 // Shown separately at the bottom of the sidebar.
