@@ -1,0 +1,102 @@
+"use client";
+// One habit: its name, streak, buttons, and the last 7 days to tick.
+import { useState } from "react";
+import { Archive, Check, Flame, Pencil, Trash2 } from "lucide-react";
+import { addDays } from "@/lib/utils/dates";
+import { bestStreak, currentStreak } from "@/lib/utils/streaks";
+
+const ICON_BUTTON = "rounded-md p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800";
+
+export default function HabitRow({ habit, today, onChange, onDelete }) {
+  const [renaming, setRenaming] = useState(false);
+  const streak = currentStreak(habit.completions, today);
+  const best = bestStreak(habit.completions);
+  const week = [-6, -5, -4, -3, -2, -1, 0].map((n) => addDays(today, n));
+
+  function rename(e) {
+    e.preventDefault();
+    const name = new FormData(e.currentTarget).get("name").trim();
+    if (name && name !== habit.name) onChange({ name });
+    setRenaming(false);
+  }
+
+  return (
+    <li className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="flex items-center gap-1">
+        {renaming ? (
+          <form onSubmit={rename} className="flex min-w-0 flex-1 gap-2">
+            <input
+              name="name"
+              autoFocus
+              required
+              maxLength={100}
+              defaultValue={habit.name}
+              aria-label="New name"
+              onKeyDown={(e) => e.key === "Escape" && setRenaming(false)}
+              className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-transparent px-2 py-1 text-sm outline-none focus:border-indigo-500 dark:border-zinc-700"
+            />
+            <button type="submit" className="rounded-lg bg-indigo-600 px-3 py-1 text-sm font-medium text-white hover:bg-indigo-700">
+              Save
+            </button>
+          </form>
+        ) : (
+          <>
+            <p className="min-w-0 flex-1 truncate text-sm font-medium">{habit.name}</p>
+            <button onClick={() => setRenaming(true)} aria-label={`Rename "${habit.name}"`} title="Rename" className={ICON_BUTTON}>
+              <Pencil size={16} />
+            </button>
+            <button onClick={() => onChange({ archived: true })} aria-label={`Archive "${habit.name}"`} title="Archive" className={ICON_BUTTON}>
+              <Archive size={16} />
+            </button>
+            <button onClick={onDelete} aria-label={`Delete "${habit.name}"`} title="Delete" className={`${ICON_BUTTON} hover:text-red-600`}>
+              <Trash2 size={16} />
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex gap-1.5">
+          {week.map((day) => {
+            const done = habit.completions.includes(day);
+            return (
+              <button
+                key={day}
+                onClick={() => onChange({ day, done: !done })}
+                aria-pressed={done}
+                aria-label={`${habit.name}, ${dayLabel(day, { weekday: "long", day: "numeric", month: "long" })}`}
+                className="flex flex-col items-center gap-1"
+              >
+                <span className={`text-xs ${day === today ? "font-semibold text-indigo-600 dark:text-indigo-400" : "text-zinc-500"}`}>
+                  {day === today ? "Today" : dayLabel(day, { weekday: "short" })}
+                </span>
+                <span
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border ${
+                    done
+                      ? "border-indigo-600 bg-indigo-600 text-white"
+                      : day === today
+                        ? "border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-500/10"
+                        : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                  }`}
+                >
+                  {done && <Check size={16} />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="flex items-center gap-1 text-xs text-zinc-500">
+          <Flame size={16} className={streak > 0 ? "text-orange-500" : "text-zinc-400"} />
+          <span className="font-medium">{streak} {streak === 1 ? "day" : "days"}</span>
+          {best > streak && <span>· best {best}</span>}
+        </p>
+      </div>
+    </li>
+  );
+}
+
+// "2026-12-20" -> "Sun". Read as UTC and shown as UTC, so the day can't shift.
+function dayLabel(day, options) {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
+}
