@@ -39,7 +39,7 @@ export async function signup(prevState, formData) {
   // 3. Log them in and go to the app.
   // redirect() works by throwing, so it must stay outside any try/catch.
   await createSession(user._id.toString());
-  redirect("/calendar");
+  redirect("/today");
 }
 
 export async function login(prevState, formData) {
@@ -62,7 +62,7 @@ export async function login(prevState, formData) {
   }
 
   await createSession(user._id.toString());
-  redirect("/calendar");
+  redirect("/today");
 }
 
 export async function logout() {

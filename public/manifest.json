@@ -2,7 +2,7 @@
   "name": "Orbit",
   "short_name": "Orbit",
   "description": "Calendar, reminders, notes and an AI assistant",
-  "start_url": "/calendar",
+  "start_url": "/today",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#4f46e5",
