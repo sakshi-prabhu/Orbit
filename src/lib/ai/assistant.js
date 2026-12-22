@@ -5,7 +5,7 @@
 //   2. the model either answers (finished) or asks for a tool, e.g. look_up tasks;
 //   3. we run the tool, add the result to the conversation, and go back to 1.
 import "server-only";
-import { chat } from "./ollama";
+import { chat } from "./model";
 import { runTool, tools } from "./tools";
 import { dayIn, timeIn, withWeekday } from "./tools/when";
 import { addDays } from "@/lib/utils/dates";
