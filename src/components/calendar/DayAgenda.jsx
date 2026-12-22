@@ -81,7 +81,7 @@ function formatDay(day) {
 }
 
 // "All day", "09:00 – 10:00", or for events spanning days e.g. "From 22:00" / "Until 02:00".
-function describeTime(event, day) {
+export function describeTime(event, day) {
   if (event.allDay) return "All day";
   const startDay = new Date(event.start).toDateString() === new Date(`${day}T12:00`).toDateString();
   const endDay = new Date(event.end).toDateString() === new Date(`${day}T12:00`).toDateString();
