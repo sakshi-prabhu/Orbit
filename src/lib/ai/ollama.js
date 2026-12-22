@@ -1,13 +1,11 @@
 // Talks to Ollama, the program that runs the AI model on this computer.
-// Nothing here knows about tasks or notes, so to switch to another AI service,
-// write a file with the same chat() function and import it in assistant.js.
+// Nothing here knows about tasks or notes. model.js decides whether Ollama or
+// an online service (openai-compatible.js) answers; both give the same reply.
 import "server-only";
+import { AIError, ServiceUnavailable } from "./errors";
 
 const URL_BASE = process.env.OLLAMA_URL || "http://127.0.0.1:11434";
 const MODEL = process.env.OLLAMA_MODEL || "qwen3:4b-instruct";
-
-// An error whose message is written for the user, so it's safe to show on the page.
-export class AIError extends Error {}
 
 // Sends the conversation and returns the model's reply: { content, toolCalls }.
 //   messages  [{ role: "system" | "user" | "assistant" | "tool", content, ... }]
@@ -35,9 +33,9 @@ export async function chat({ messages, tools, onText, signal }) {
     });
   } catch (err) {
     if (signal?.aborted) throw err;
-    throw new AIError("Ollama isn't running. Start it with: systemctl --user start ollama");
+    throw new ServiceUnavailable("Ollama isn't running. Start it with: systemctl --user start ollama");
   }
-  if (res.status === 404) throw new AIError(`The AI model isn't downloaded yet. Run: ollama pull ${MODEL}`);
+  if (res.status === 404) throw new ServiceUnavailable(`The AI model isn't downloaded yet. Run: ollama pull ${MODEL}`);
   if (!res.ok) {
     console.error("[assistant] Ollama answered", res.status, await res.text());
     throw new AIError("The AI model couldn't answer. Please try again.");
