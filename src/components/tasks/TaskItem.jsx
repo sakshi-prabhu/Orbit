@@ -1,6 +1,8 @@
 "use client";
-// One row in the task list: checkbox, title, priority and due day, delete button.
-import { Trash2 } from "lucide-react";
+// One row in the task list: checkbox, title, priority and due day, edit and
+// delete buttons. Pressing edit turns the row into a small form (EditTaskForm).
+import { useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import { dayString } from "@/lib/utils/dates";
 
 const PRIORITY_STYLES = {
@@ -9,11 +11,17 @@ const PRIORITY_STYLES = {
   low: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
 };
 
-export default function TaskItem({ task, onToggle, onDelete }) {
+const ROW_BUTTON =
+  "rounded-md p-1 text-zinc-400 hover:bg-zinc-100 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100 dark:hover:bg-zinc-800";
+
+export default function TaskItem({ task, onToggle, onEdit, onDelete }) {
+  const [editing, setEditing] = useState(false);
   const due = describeDue(task.dueDate);
 
+  if (editing) return <EditTaskForm task={task} onSave={onEdit} onClose={() => setEditing(false)} />;
+
   return (
-    <li className="group flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
+    <li className="group flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
       <input
         type="checkbox"
         checked={task.done}
@@ -36,14 +44,95 @@ export default function TaskItem({ task, onToggle, onDelete }) {
         {task.priority}
       </span>
 
-      {/* Always visible on phones (no hover there); on desktop it appears when you hover the row. */}
-      <button
-        onClick={onDelete}
-        aria-label={`Delete "${task.title}"`}
-        className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100 dark:hover:bg-zinc-800"
-      >
-        <Trash2 size={16} />
-      </button>
+      {/* Always visible on phones (no hover there); on desktop they appear when you hover the row. */}
+      <div className="flex">
+        <button onClick={() => setEditing(true)} aria-label={`Edit "${task.title}"`} title="Edit" className={`${ROW_BUTTON} hover:text-indigo-600`}>
+          <Pencil size={16} />
+        </button>
+        <button onClick={onDelete} aria-label={`Delete "${task.title}"`} title="Delete" className={`${ROW_BUTTON} hover:text-red-600`}>
+          <Trash2 size={16} />
+        </button>
+      </div>
+    </li>
+  );
+}
+
+const FIELD =
+  "rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
+
+// The row while it's being edited: title, priority, due day.
+// It stays open until the server says yes, so a refused change can be fixed.
+function EditTaskForm({ task, onSave, onClose }) {
+  const [errors, setErrors] = useState([]);
+  const [pending, setPending] = useState(false);
+
+  async function save(e) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    // Send only what changed. An overdue task keeps its past due day unless
+    // you change it, and the server would refuse a past day if we sent it.
+    const changes = {};
+    const title = form.get("title").trim();
+    if (title !== task.title) changes.title = title;
+    if (form.get("priority") !== task.priority) changes.priority = form.get("priority");
+    const dueDate = form.get("dueDate"); // "" = no due day
+    if ((dueDate || null) !== task.dueDate) changes.dueDate = dueDate;
+    if (Object.keys(changes).length === 0) return onClose();
+
+    setPending(true);
+    const result = await onSave(changes);
+    setPending(false);
+    if (result?.errors) setErrors(Object.values(result.errors).flat());
+    else if (result?.notFound) setErrors(["This task has been deleted."]);
+    else onClose();
+  }
+
+  // The picker starts at today, or at the old due day if that has already passed
+  // (otherwise the browser would refuse to save the unchanged overdue day).
+  const earliest = (dueDay) => (task.dueDate && task.dueDate < dueDay ? task.dueDate : dueDay);
+
+  return (
+    <li className="rounded-xl border border-indigo-500 bg-white p-2 dark:bg-zinc-950">
+      <form onSubmit={save} onKeyDown={(e) => e.key === "Escape" && onClose()} className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            name="title"
+            required
+            autoFocus
+            maxLength={200}
+            defaultValue={task.title}
+            aria-label="Task title"
+            className="min-w-40 flex-1 bg-transparent px-2 py-1.5 text-sm outline-none"
+          />
+          <select name="priority" defaultValue={task.priority} aria-label="Priority" className={FIELD}>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+          <input
+            type="date"
+            name="dueDate"
+            defaultValue={task.dueDate ?? ""}
+            aria-label="Due date"
+            onFocus={(e) => (e.target.min = earliest(dayString()))}
+            onPointerDown={(e) => (e.target.min = earliest(dayString()))}
+            className={FIELD}
+          />
+          <button
+            type="submit"
+            disabled={pending}
+            className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+          >
+            Save
+          </button>
+          <button type="button" onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
+            Cancel
+          </button>
+        </div>
+        {errors.map((msg) => (
+          <p key={msg} className="px-2 text-xs text-red-600">{msg}</p>
+        ))}
+      </form>
     </li>
   );
 }

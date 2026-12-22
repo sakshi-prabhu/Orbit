@@ -37,6 +37,23 @@ export async function setTaskDone(taskId, done) {
   return result;
 }
 
+// editTask(id, { title?, priority?, dueDate? }): only the fields that changed.
+// dueDate "" removes the due day. Returns { ok }, { errors } or { notFound }.
+export async function editTask(taskId, changes) {
+  const userId = await currentUserId();
+  // Keep only the fields this form can change (`done` has its own action),
+  // and leave out missing ones, so they aren't overwritten with nothing.
+  const allowed = {};
+  for (const key of ["title", "priority", "dueDate"]) {
+    if (changes?.[key] !== undefined) allowed[key] = changes[key];
+  }
+  const result = await updateTask(userId, taskId, allowed);
+  updateTag(tasksTag(userId));
+  if (result.errors) return { errors: result.errors };
+  if (result.notFound) return { notFound: true };
+  return { ok: true };
+}
+
 export async function removeTask(taskId) {
   const userId = await currentUserId();
   const result = await deleteTask(userId, taskId);

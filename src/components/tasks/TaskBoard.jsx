@@ -7,7 +7,7 @@
 import { useOptimistic, useState, startTransition } from "react";
 import AddTaskForm from "./AddTaskForm";
 import TaskItem from "./TaskItem";
-import { removeTask, setTaskDone } from "@/app/actions/tasks";
+import { editTask, removeTask, setTaskDone } from "@/app/actions/tasks";
 
 const FILTERS = [
   { key: "all", label: "All", test: () => true },
@@ -78,7 +78,13 @@ export default function TaskBoard({ tasks }) {
       ) : (
         <ul className="flex flex-col gap-2">
           {visible.map((task) => (
-            <TaskItem key={task.id} task={task} onToggle={() => toggle(task)} onDelete={() => remove(task)} />
+            <TaskItem
+              key={task.id}
+              task={task}
+              onToggle={() => toggle(task)}
+              onEdit={(changes) => editTask(task.id, changes)}
+              onDelete={() => remove(task)}
+            />
           ))}
         </ul>
       )}
