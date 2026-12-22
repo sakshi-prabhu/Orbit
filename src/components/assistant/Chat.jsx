@@ -1,14 +1,24 @@
 "use client";
 // The chat: the conversation, the question box, and reading the streamed answer.
 // The conversation lives only on this page: reloading starts a new one.
+//
+// Used in two places:
+//   - the Assistant page (full size, heading and New chat at the top);
+//   - the Today page, with `embedded`: no heading, and the question box stays
+//     where it is instead of sticking to the bottom of the screen.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, SquarePen, Square } from "lucide-react";
+import { ArrowUp, Sparkles, SquarePen, Square } from "lucide-react";
 import SuggestionCard from "./SuggestionCard";
+import { useIsBrowser } from "@/hooks/useIsBrowser";
+import { dayString } from "@/lib/utils/dates";
+import { firstName, greetingFor, pickToday, summarize } from "@/lib/utils/today";
 
 const EXAMPLES = ["What's on my week?", "Remind me to call mum tomorrow at 6 pm", "How are my habits going?"];
 
-export default function Chat() {
+// name: the user's name, for the greeting. today: what loadToday() returned,
+// for the greeting's one-line summary of the day (left out if not given).
+export default function Chat({ name = "", today = null, embedded = false }) {
   const router = useRouter();
   // { role: "user" | "assistant", content, suggestions?, error? }
   const [messages, setMessages] = useState([]);
@@ -67,6 +77,7 @@ export default function Chat() {
   }
 
   // Clears the conversation; an answer still being written is stopped first.
+  // Called by New chat.
   function newChat() {
     request.current?.abort();
     request.current = null;
@@ -87,9 +98,16 @@ export default function Chat() {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      {/* Stays at the top while a long chat scrolls, so New chat is always in reach. */}
-      <div className="sticky top-0 z-10 -mt-2 flex items-center justify-between gap-2 bg-background py-2">
-        <h1 className="text-2xl font-semibold">Assistant</h1>
+      {/* Stays at the top while a long chat scrolls, so New chat is always in reach.
+          On the Today page there's no heading, and New chat only shows once there's a chat. */}
+      <div
+        className={
+          embedded
+            ? `${messages.length === 0 ? "hidden" : "flex"} justify-end`
+            : "sticky top-0 z-10 -mt-2 flex items-center justify-between gap-2 bg-background py-2"
+        }
+      >
+        {!embedded && <h1 className="text-2xl font-semibold">Assistant</h1>}
         <button
           type="button"
           onClick={newChat}
@@ -100,23 +118,7 @@ export default function Chat() {
         </button>
       </div>
       {messages.length === 0 ? (
-        <div className="flex flex-col gap-3 py-6">
-          <p className="text-sm text-zinc-500">
-            Ask about your tasks, calendar, reminders, notes and habits, or ask me to add, change, delete or tick off something. I run on your own
-            computer, so nothing you write here leaves it. The first answer can take a while.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {EXAMPLES.map((example) => (
-              <button
-                key={example}
-                onClick={() => ask(example)}
-                className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-900"
-              >
-                {example}
-              </button>
-            ))}
-          </div>
-        </div>
+        <Greeting name={name} today={today} embedded={embedded} onAsk={ask} />
       ) : (
         <ul className="flex flex-1 flex-col gap-4" aria-live="polite">
           {messages.map((m, i) => (
@@ -147,7 +149,7 @@ export default function Chat() {
           e.preventDefault();
           ask(question);
         }}
-        className="sticky bottom-20 flex items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-2 focus-within:border-indigo-500 md:bottom-4 dark:border-zinc-800 dark:bg-zinc-950"
+        className={`${embedded ? "" : "sticky bottom-20 md:bottom-4"} flex items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-2 focus-within:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-950`}
       >
         <textarea
           rows={1}
@@ -180,6 +182,55 @@ export default function Chat() {
         The assistant can make mistakes. Nothing changes until you confirm it on a card.
       </p>
       <div ref={end} />
+    </div>
+  );
+}
+
+// The assistant's hello, shown while the chat is empty: "Good evening, Sakshi 👋",
+// a line about the day, and example questions to tap.
+// It's written here in the browser, not by the AI model, so it shows at once
+// (the model can take a while) and always uses the user's own clock.
+function Greeting({ name, today, embedded, onAsk }) {
+  const isBrowser = useIsBrowser();
+  // The server doesn't know the user's time, so the greeting waits for the browser.
+  if (!isBrowser) return <div className={embedded ? "h-28" : "h-40"} aria-hidden />;
+
+  const first = firstName(name);
+  const hello = first ? `${greetingFor()}, ${first} 👋` : `${greetingFor()} 👋`;
+  const summary = today ? summarize(pickToday(today, dayString())) : null;
+
+  return (
+    <div className={`flex flex-col gap-4 ${embedded ? "" : "py-6"}`}>
+      <div className="fade-up flex gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white" aria-hidden>
+          <Sparkles size={18} />
+        </span>
+        <div className="flex flex-col gap-1">
+          <p className="text-lg font-semibold">{hello}</p>
+          <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+            {summary && <>{summary} </>}
+            What can I help you with?
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2 sm:pl-12">
+        {EXAMPLES.map((example, i) => (
+          <button
+            key={example}
+            onClick={() => onAsk(example)}
+            style={{ animationDelay: `${150 + i * 80}ms` }}
+            className="fade-up rounded-full border border-zinc-200 px-3 py-1.5 text-sm hover:border-indigo-500 hover:bg-indigo-50 dark:border-zinc-800 dark:hover:bg-indigo-500/10"
+          >
+            {example}
+          </button>
+        ))}
+      </div>
+      {!embedded && (
+        <p className="fade-up text-xs text-zinc-500 sm:pl-12" style={{ animationDelay: "450ms" }}>
+          Ask about your tasks, calendar, reminders, notes and habits, or ask me to add, change, delete or tick off something. I run on your own
+          computer, so nothing you write here leaves it. The first answer can take a while.
+        </p>
+      )}
     </div>
   );
 }

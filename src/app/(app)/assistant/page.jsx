@@ -1,6 +1,8 @@
 // The Assistant page. The chat itself runs in the browser (Chat.jsx).
 import { Suspense } from "react";
+import { io } from "next/cache";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { loadToday } from "@/lib/data/today";
 import Chat from "@/components/assistant/Chat";
 
 export const metadata = { title: "Assistant · Orbit" };
@@ -24,7 +26,10 @@ export default function AssistantPage() {
 }
 
 // key: a different user always gets a fresh, empty chat.
+// name and today are for the greeting ("Good evening, Sakshi 👋 Today you have…").
 async function ChatLoader() {
+  await io(); // loadToday reads the clock, so this page is made fresh on every visit
   const user = await getCurrentUser();
-  return <Chat key={user.id} />;
+  const today = await loadToday(user.id);
+  return <Chat key={user.id} name={user.name} today={today} />;
 }
