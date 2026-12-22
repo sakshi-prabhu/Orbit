@@ -3,7 +3,7 @@
 // The conversation lives only on this page: reloading starts a new one.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Plus, Square } from "lucide-react";
+import { ArrowUp, SquarePen, Square } from "lucide-react";
 import SuggestionCard from "./SuggestionCard";
 
 const EXAMPLES = ["What's on my week?", "Remind me to call mum tomorrow at 6 pm", "How are my habits going?"];
@@ -35,6 +35,8 @@ export default function Chat() {
     setStatus("Thinking…");
     const controller = new AbortController();
     request.current = controller;
+    // After New chat, a late piece of the old answer must not land in the new chat.
+    const update = (change) => request.current === controller && updateAnswer(change);
 
     try {
       const res = await fetch("/api/assistant", {
@@ -49,18 +51,27 @@ export default function Chat() {
       if (!res.ok) throw new Error(`The server answered ${res.status}`);
 
       for await (const event of readEvents(res.body)) {
+        if (request.current !== controller) break;
         if (event.type === "status") setStatus(event.text);
-        if (event.type === "text") updateAnswer((m) => ({ ...m, content: m.content + event.text }));
-        if (event.type === "error") updateAnswer((m) => ({ ...m, error: event.text }));
+        if (event.type === "text") update((m) => ({ ...m, content: m.content + event.text }));
+        if (event.type === "error") update((m) => ({ ...m, error: event.text }));
         if (event.type === "suggestion") {
-          updateAnswer((m) => ({ ...m, suggestions: [...m.suggestions, { ...event.suggestion, status: "new" }] }));
+          update((m) => ({ ...m, suggestions: [...m.suggestions, { ...event.suggestion, status: "new" }] }));
         }
       }
     } catch {
-      updateAnswer((m) => ({ ...m, error: controller.signal.aborted ? "Stopped." : "Couldn't reach Orbit. Please try again." }));
+      update((m) => ({ ...m, error: controller.signal.aborted ? "Stopped." : "Couldn't reach Orbit. Please try again." }));
     } finally {
-      setStatus(null);
+      if (request.current === controller) setStatus(null);
     }
+  }
+
+  // Clears the conversation; an answer still being written is stopped first.
+  function newChat() {
+    request.current?.abort();
+    request.current = null;
+    setStatus(null);
+    setMessages([]);
   }
 
   // changes: { status } after Add or No thanks, or an edited field such as { day }.
@@ -76,6 +87,18 @@ export default function Chat() {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
+      {/* Stays at the top while a long chat scrolls, so New chat is always in reach. */}
+      <div className="sticky top-0 z-10 -mt-2 flex items-center justify-between gap-2 bg-background py-2">
+        <h1 className="text-2xl font-semibold">Assistant</h1>
+        <button
+          type="button"
+          onClick={newChat}
+          disabled={messages.length === 0}
+          className="flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm hover:bg-zinc-100 disabled:opacity-50 disabled:hover:bg-transparent dark:border-zinc-800 dark:hover:bg-zinc-900"
+        >
+          <SquarePen size={16} /> New chat
+        </button>
+      </div>
       {messages.length === 0 ? (
         <div className="flex flex-col gap-3 py-6">
           <p className="text-sm text-zinc-500">
@@ -126,11 +149,6 @@ export default function Chat() {
         }}
         className="sticky bottom-20 flex items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-2 focus-within:border-indigo-500 md:bottom-4 dark:border-zinc-800 dark:bg-zinc-950"
       >
-        {messages.length > 0 && !busy && (
-          <button type="button" onClick={() => setMessages([])} aria-label="New chat" title="New chat" className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-            <Plus size={18} />
-          </button>
-        )}
         <textarea
           rows={1}
           maxLength={4000}

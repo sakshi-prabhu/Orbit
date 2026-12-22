@@ -6,10 +6,17 @@ import Chat from "@/components/assistant/Chat";
 export const metadata = { title: "Assistant · Orbit" };
 
 export default function AssistantPage() {
+  // The heading and the New chat button are inside Chat, because the button needs the chat.
   return (
-    <div className="mx-auto flex min-h-full max-w-2xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Assistant</h1>
-      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />}>
+    <div className="mx-auto flex min-h-full max-w-2xl flex-col">
+      <Suspense
+        fallback={
+          <div className="flex flex-col gap-4">
+            <h1 className="text-2xl font-semibold">Assistant</h1>
+            <div className="h-40 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />
+          </div>
+        }
+      >
         <ChatLoader />
       </Suspense>
     </div>
