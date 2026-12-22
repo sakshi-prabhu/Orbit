@@ -146,6 +146,36 @@ export async function updateEvent(userId, eventId, input) {
   return { event: toPlain(doc) };
 }
 
+// For the assistant: rename an event or move it, keeping everything else.
+//   changes: { title?, start?, allDay? }. start is "YYYY-MM-DD" for an all-day
+//   event, or an exact ISO time for a timed one.
+// A moved event keeps its length; one that changes from all-day to timed lasts an hour.
+// Returns { event }, { errors } or { notFound: true }.
+export async function moveEvent(userId, eventId, { title, start, allDay } = {}) {
+  if (!mongoose.isValidObjectId(eventId)) return { notFound: true };
+  await connectDB();
+  const doc = await Event.findOne({ _id: eventId, userId }).lean();
+  if (!doc) return { notFound: true };
+
+  const old = toPlain(doc);
+  const input = { ...old, title: title ?? old.title };
+  // All-day events are written as days, not times.
+  if (old.allDay) Object.assign(input, { start: old.start.slice(0, 10), end: old.end.slice(0, 10) });
+
+  if (start !== undefined) {
+    const nowAllDay = allDay ?? old.allDay;
+    if (nowAllDay) {
+      // Keep the number of days (a 3-day holiday stays 3 days).
+      const days = old.allDay ? Math.round((Date.parse(old.end) - Date.parse(old.start)) / 86_400_000) : 0;
+      Object.assign(input, { allDay: true, start, end: addDays(start, days), remindBefore: null });
+    } else {
+      const length = old.allDay ? 60 * 60 * 1000 : Date.parse(old.end) - Date.parse(old.start);
+      Object.assign(input, { allDay: false, start, end: new Date(Date.parse(start) + length).toISOString() });
+    }
+  }
+  return updateEvent(userId, eventId, input);
+}
+
 // Returns { deleted: true } or { notFound: true }.
 export async function deleteEvent(userId, eventId) {
   if (!mongoose.isValidObjectId(eventId)) return { notFound: true };

@@ -97,6 +97,17 @@ export async function updateNote(userId, noteId, changes) {
   return doc ? { note: toPlain(doc) } : { notFound: true };
 }
 
+// For the assistant: adds text on a new line at the end of a note.
+// Returns { note }, { errors } or { notFound: true }.
+export async function appendToNote(userId, noteId, text) {
+  if (!mongoose.isValidObjectId(noteId)) return { notFound: true };
+  await connectDB();
+  const doc = await Note.findOne({ _id: noteId, userId }, { content: 1 }).lean();
+  if (!doc) return { notFound: true };
+  const content = doc.content.trim() ? `${doc.content.trimEnd()}\n${text}` : text;
+  return updateNote(userId, noteId, { content });
+}
+
 // Returns { deleted: true } or { notFound: true }.
 export async function deleteNote(userId, noteId) {
   if (!mongoose.isValidObjectId(noteId)) return { notFound: true };

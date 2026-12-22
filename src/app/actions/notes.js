@@ -6,7 +6,7 @@
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
 import { requireUserId } from "@/lib/auth/dal";
-import { createNote, deleteNote, notesTag, updateNote } from "@/lib/data/notes";
+import { appendToNote, createNote, deleteNote, notesTag, updateNote } from "@/lib/data/notes";
 
 async function currentUserId() {
   const userId = await requireUserId();
@@ -31,6 +31,16 @@ export async function setNotePinned(noteId, pinned) {
   const result = await updateNote(userId, noteId, { pinned });
   updateTag(notesTag(userId));
   return result;
+}
+
+// From the assistant's cards: adds text on a new line at the end of a note.
+export async function addToNote(noteId, text) {
+  const userId = await currentUserId();
+  const result = await appendToNote(userId, noteId, String(text ?? ""));
+  updateTag(notesTag(userId));
+  if (result.errors) return { errors: result.errors };
+  if (result.notFound) return { notFound: true };
+  return { ok: true };
 }
 
 export async function removeNote(noteId) {

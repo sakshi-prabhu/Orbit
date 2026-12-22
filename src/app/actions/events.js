@@ -7,7 +7,7 @@
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
 import { requireUserId } from "@/lib/auth/dal";
-import { createEvent, deleteEvent, eventsTag, updateEvent } from "@/lib/data/events";
+import { createEvent, deleteEvent, eventsTag, moveEvent, updateEvent } from "@/lib/data/events";
 import { remindersTag } from "@/lib/data/reminders";
 
 function refresh(userId) {
@@ -32,6 +32,16 @@ export async function saveEvent(input) {
   if (result.notFound) return { errors: { title: ["This event no longer exists."] } };
 
   refresh(userId);
+  return { ok: true };
+}
+
+// From the assistant's cards: changeEvent(id, { title?, start?, allDay? }), see moveEvent.
+export async function changeEvent(eventId, changes) {
+  const userId = await currentUserId();
+  const result = await moveEvent(userId, eventId, changes ?? {});
+  refresh(userId);
+  if (result.errors) return { errors: result.errors };
+  if (result.notFound) return { notFound: true };
   return { ok: true };
 }
 
