@@ -7,8 +7,9 @@ import UserMenu from "./UserMenu";
 import { navItems, settingsItem } from "./nav-items";
 
 export default function Sidebar() {
+  // sticky + h-dvh: the sidebar stays in place while a long page (like a long chat) scrolls.
   return (
-    <aside className="hidden md:flex w-60 shrink-0 flex-col border-r border-zinc-200 bg-white px-3 py-4 dark:border-zinc-800 dark:bg-zinc-950">
+    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto border-r md:flex border-zinc-200 bg-white px-3 py-4 dark:border-zinc-800 dark:bg-zinc-950">
       <div className="mb-6 px-3 text-xl font-bold tracking-tight">
         <span className="text-indigo-600">●</span> Orbit
       </div>
