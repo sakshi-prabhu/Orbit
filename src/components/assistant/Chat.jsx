@@ -58,6 +58,13 @@ export default function Chat({ name = "", today = null, embedded = false }) {
         }),
       });
       if (res.status === 401) return router.push("/login");
+      if (res.status === 429) {
+        // The daily question limit: say when the next questions are possible, in the user's own time.
+        const { error, resetAt } = await res.json().catch(() => ({}));
+        const at = resetAt ? new Date(resetAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
+        update((m) => ({ ...m, error: `${error ?? "That's all the questions for today."}${at ? ` You can ask again from ${at}.` : ""}` }));
+        return;
+      }
       if (!res.ok) throw new Error(`The server answered ${res.status}`);
 
       for await (const event of readEvents(res.body)) {
