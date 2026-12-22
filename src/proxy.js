@@ -22,9 +22,10 @@ export default async function proxy(request) {
 }
 
 // Where the proxy does NOT run: API routes (they answer 401 themselves),
-// Next.js internals, and public files such as icons, sounds and the manifest.
+// Next.js internals, and public files such as icons, sounds, the manifest and
+// the offline page (which must load even when nobody is logged in).
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|manifest.json|icons/|sounds/|.*\\.(?:png|jpg|svg|ico|webp|mp3|wav|js|json)$).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|manifest.json|offline.html|icons/|sounds/|.*\\.(?:png|jpg|svg|ico|webp|mp3|wav|js|json)$).*)",
   ],
 };

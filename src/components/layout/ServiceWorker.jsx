@@ -1,0 +1,66 @@
+"use client";
+// Two small jobs for every page, done once the page has loaded in the browser:
+//
+// 1. Register the service worker (public/sw.js). That's what makes Orbit
+//    installable as an app, shows the offline page, and shows notifications.
+//    Registering again on every page is fine: the browser keeps just one.
+//
+// 2. Keep the browser's "this site can be installed" signal (Chrome, Edge and
+//    Android send `beforeinstallprompt`; Safari doesn't). It usually arrives once,
+//    soon after the first page loads, so it's kept here for the Install button
+//    on the Settings page (see useInstallPrompt below), whichever page you're on.
+import { useEffect, useSyncExternalStore } from "react";
+
+let installPrompt = null; // the saved signal, or null
+const listeners = new Set();
+const notify = () => listeners.forEach((fn) => fn());
+
+export default function ServiceWorker() {
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
+    }
+    const keep = (event) => {
+      event.preventDefault(); // we show our own Install button instead of the browser's banner
+      installPrompt = event;
+      notify();
+    };
+    const installed = () => {
+      installPrompt = null;
+      notify();
+    };
+    window.addEventListener("beforeinstallprompt", keep);
+    window.addEventListener("appinstalled", installed);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", keep);
+      window.removeEventListener("appinstalled", installed);
+    };
+  }, []);
+  return null;
+}
+
+// For the Install button: { canInstall, install }.
+// install() opens the browser's own "Install Orbit?" box and returns true if
+// the user said yes. The signal can only be used once.
+export function useInstallPrompt() {
+  const prompt = useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    () => installPrompt,
+    () => null
+  );
+
+  async function install() {
+    if (!installPrompt) return false;
+    const event = installPrompt;
+    installPrompt = null;
+    notify();
+    await event.prompt();
+    const { outcome } = await event.userChoice;
+    return outcome === "accepted";
+  }
+
+  return { canInstall: prompt !== null, install };
+}
