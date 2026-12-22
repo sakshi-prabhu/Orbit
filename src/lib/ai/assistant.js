@@ -18,7 +18,10 @@ const MAX_ROUNDS = 5; // stops a confused model from looping forever
 export async function answer({ history, userId, timeZone, send, signal }) {
   const now = new Date();
   const today = dayIn(now, timeZone);
-  const context = { userId, timeZone, today };
+  // `said` is the user's own newest message, for tools that need their exact words
+  // (the model tends to drop words like "habit" when it passes them on).
+  const said = history.at(-1)?.content ?? "";
+  const context = { userId, timeZone, today, said };
 
   const messages = [{ role: "system", content: instructions(today) }, ...history.flatMap(toModelMessages)];
   // The clock goes with the newest question, not in the instructions: Ollama remembers

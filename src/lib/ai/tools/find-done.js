@@ -8,33 +8,56 @@ import { listTasks } from "@/lib/data/tasks";
 const IGNORE = new Set(["a", "an", "the", "my", "to", "of", "for", "and", "task", "habit", "today", "daily", "done", "did", "i"]);
 
 // "Solving LeetCode daily" -> ["solv", "leetcod"], so that solve, solved and solving all match.
-const wordsOf = (text) =>
-  text
-    .toLowerCase()
-    .split(/[^\p{L}\p{M}\p{N}]+/u)
-    .filter((w) => w && !IGNORE.has(w))
-    .map((w) => (w.length > 3 ? w.replace(/(ing|ed|es|e|s)$/, "") : w));
+const stem = (w) => (w.length > 3 ? w.replace(/(ing|ed|es|e|s)$/, "") : w);
+const rawWords = (text) => text.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+const wordsOf = (text) => rawWords(text).filter((w) => !IGNORE.has(w)).map(stem);
+
+// What the user said, plus each pair of neighbouring words joined up, so that
+// "leet code" also finds "LeetCode" and "work out" finds "Workout".
+function saidWords(text) {
+  const raw = rawWords(text);
+  const pairs = raw.slice(1).map((w, i) => stem(raw[i] + w));
+  return [...new Set([...wordsOf(text), ...pairs])];
+}
+
+// "habit" or "task" if the text names exactly one of them, otherwise null.
+function kindIn(text) {
+  const words = rawWords(text);
+  const habit = words.includes("habit") || words.includes("habits");
+  const task = words.includes("task") || words.includes("tasks");
+  return habit === task ? null : habit ? "habit" : "task";
+}
 
 // Returns { match: { what, id, name } }, or { problem } with a sentence for the model to pass on.
-export async function findDone(text, { userId, today }) {
+export async function findDone(text, { userId, today, said = "" }) {
   const [tasks, habits] = await Promise.all([listTasks(userId), listHabits(userId)]);
-  const items = [
+  let items = [
     ...tasks.map((t) => ({ what: "task", id: t.id, name: t.title, done: t.done })),
     ...habits.filter((h) => !h.archived).map((h) => ({ what: "habit", id: h.id, name: h.name, done: h.completions.includes(today) })),
   ];
+  // "the leetcode habit" means a habit, even if a task has the same words.
+  // The model's words come first; if they don't say, the user's own message is checked.
+  const kind = kindIn(text) ?? kindIn(said);
+  if (kind) items = items.filter((i) => i.what === kind);
 
   const wanted = wordsOf(text);
-  const scored = items
-    .map((item) => {
-      const words = wordsOf(item.name);
-      const shared = wanted.filter((w) => words.includes(w)).length;
-      // Both directions count: "walk" fits "Walk" better than "Walk the dog".
-      // Good enough when at least half of what the user said is in the name ("paid the electricity"),
-      // or the whole name is in what they said ("read for 20 minutes" fits "Read").
-      const fits = shared > 0 && (shared >= wanted.length / 2 || shared === words.length);
-      return { item, fits, score: shared / (wanted.length || 1) + shared / (words.length || 1) };
-    })
-    .filter((s) => s.fits);
+  const extra = saidWords(text);
+  const rated = items.map((item) => {
+    const words = wordsOf(item.name);
+    const sharedWords = words.filter((w) => extra.includes(w));
+    const shared = sharedWords.length;
+    // Both directions count: "walk" fits "Walk" better than "Walk the dog".
+    // A close fit: at least half of what the user said is in the name ("paid the electricity"),
+    // or the whole name is in what they said ("read for 20 minutes" fits "Read").
+    const fits = shared > 0 && (shared >= wanted.length / 2 || shared === words.length);
+    // A loose fit: one longer word in common ("practised leetcode for an hour" and "solving leetcode").
+    const loose = sharedWords.some((w) => w.length >= 5);
+    return { item, fits, loose, score: shared / (wanted.length || 1) + shared / (words.length || 1) };
+  });
+  // Loose fits are only used when nothing fits closely. The card still needs the
+  // user's click, so a wrong guess costs one "No".
+  let scored = rated.filter((s) => s.fits);
+  if (scored.length === 0) scored = rated.filter((s) => s.loose);
 
   const open = scored.filter((s) => !s.item.done);
   if (open.length === 0) {
