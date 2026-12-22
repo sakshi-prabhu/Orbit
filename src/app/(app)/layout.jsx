@@ -8,8 +8,9 @@ export default function AppLayout({ children }) {
   return (
     <div className="flex flex-1">
       <Sidebar />
-      {/* pb-20 leaves room so the mobile bottom bar doesn't cover page content */}
-      <main className="flex-1 p-6 pb-20 md:p-8">{children}</main>
+      {/* The bottom padding leaves room so the phone's bottom bar (and an iPhone's
+          home bar) doesn't cover page content. min-w-0 lets wide content shrink. */}
+      <main className="min-w-0 flex-1 p-6 pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-8">{children}</main>
       <MobileNav />
     </div>
   );

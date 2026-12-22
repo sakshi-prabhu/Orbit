@@ -149,7 +149,7 @@ export default function Chat({ name = "", today = null, embedded = false }) {
           e.preventDefault();
           ask(question);
         }}
-        className={`${embedded ? "" : "sticky bottom-20 md:bottom-4"} flex items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-2 focus-within:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-950`}
+        className={`${embedded ? "" : "sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-4"} flex items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-2 focus-within:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-950`}
       >
         <textarea
           rows={1}
