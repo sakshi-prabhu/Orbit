@@ -3,9 +3,9 @@
 // Like the calendar, it waits for the browser before drawing, because the times
 // ("Today, 18:00") depend on the user's time zone.
 import { startTransition, useOptimistic, useState } from "react";
-import { CalendarDays, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Pencil, Plus, Trash2 } from "lucide-react";
 import PushToggle from "./PushToggle";
-import { addReminder, removeReminder } from "@/app/actions/reminders";
+import { addReminder, editReminder, removeReminder } from "@/app/actions/reminders";
 import { useIsBrowser } from "@/hooks/useIsBrowser";
 import { dayString, localDayOf } from "@/lib/utils/dates";
 
@@ -44,7 +44,7 @@ function Reminders({ reminders }) {
         ) : (
           <ul className="flex flex-col gap-2">
             {upcoming.map((r) => (
-              <ReminderRow key={r.id} reminder={r} onDelete={() => remove(r.id)} />
+              <ReminderRow key={r.id} reminder={r} editable={!r.eventId} onDelete={() => remove(r.id)} />
             ))}
           </ul>
         )}
@@ -125,9 +125,15 @@ function defaultValues() {
   return { message: "", day: localDayOf(next), time: `${String(next.getHours()).padStart(2, "0")}:00` };
 }
 
-function ReminderRow({ reminder, onDelete }) {
+// One reminder. Upcoming reminders you made yourself can be edited in place;
+// an event's reminder is changed from its event (the calendar icon marks those).
+function ReminderRow({ reminder, editable = false, onDelete }) {
+  const [editing, setEditing] = useState(false);
+
+  if (editing) return <EditReminderForm reminder={reminder} onClose={() => setEditing(false)} />;
+
   return (
-    <li className="group flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
+    <li className="group flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm">{reminder.message}</p>
         <p className="flex items-center gap-1 text-xs text-zinc-500">
@@ -135,13 +141,88 @@ function ReminderRow({ reminder, onDelete }) {
           {describeWhen(reminder.remindAt)}
         </p>
       </div>
-      <button
-        onClick={onDelete}
-        aria-label={`Delete reminder "${reminder.message}"`}
-        className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100 dark:hover:bg-zinc-800"
-      >
+      {/* Always visible on phones (no hover there); on desktop they appear when you hover the row. */}
+      {editable && (
+        <button
+          onClick={() => setEditing(true)}
+          aria-label={`Edit reminder "${reminder.message}"`}
+          title="Edit"
+          className={`${ROW_BUTTON} hover:text-indigo-600`}
+        >
+          <Pencil size={16} />
+        </button>
+      )}
+      <button onClick={onDelete} aria-label={`Delete reminder "${reminder.message}"`} title="Delete" className={`${ROW_BUTTON} hover:text-red-600`}>
         <Trash2 size={16} />
       </button>
+    </li>
+  );
+}
+
+const ROW_BUTTON =
+  "rounded-md p-1 text-zinc-400 hover:bg-zinc-100 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100 dark:hover:bg-zinc-800";
+
+// The row while it's being edited. It stays open until the server says yes,
+// so a refused change (say, a time in the past) can be fixed straight away.
+function EditReminderForm({ reminder, onClose }) {
+  const [values, setValues] = useState(() => {
+    const at = new Date(reminder.remindAt);
+    const pad = (n) => String(n).padStart(2, "0");
+    return { message: reminder.message, day: localDayOf(at), time: `${pad(at.getHours())}:${pad(at.getMinutes())}` };
+  });
+  const [errors, setErrors] = useState([]);
+  const [pending, setPending] = useState(false);
+
+  async function save(e) {
+    e.preventDefault();
+    // Send only what changed. A reminder whose time has passed without being
+    // sent (the server was off) can then still have its message fixed.
+    const changes = {};
+    if (values.message.trim() !== reminder.message) changes.message = values.message;
+    const remindAt = new Date(`${values.day}T${values.time}`).toISOString();
+    if (remindAt !== reminder.remindAt) changes.remindAt = remindAt;
+    if (Object.keys(changes).length === 0) return onClose();
+
+    setPending(true);
+    const result = await editReminder(reminder.id, changes);
+    setPending(false);
+    if (result.errors) setErrors(Object.values(result.errors).flat());
+    else if (result.notFound) setErrors(["This reminder has already been sent or deleted."]);
+    else onClose();
+  }
+
+  const change = (field) => (e) => setValues((v) => ({ ...v, [field]: e.target.value }));
+
+  return (
+    <li className="rounded-xl border border-indigo-500 bg-white p-2 dark:bg-zinc-950">
+      <form onSubmit={save} onKeyDown={(e) => e.key === "Escape" && onClose()} className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            required
+            autoFocus
+            maxLength={300}
+            aria-label="Reminder message"
+            value={values.message}
+            onChange={change("message")}
+            className="min-w-40 flex-1 bg-transparent px-2 py-1.5 text-sm outline-none"
+          />
+          <input type="date" required aria-label="Date" value={values.day} onChange={change("day")} className={INPUT} />
+          <input type="time" required aria-label="Time" value={values.time} onChange={change("time")} className={INPUT} />
+          <button
+            type="submit"
+            disabled={pending}
+            className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+          >
+            Save
+          </button>
+          <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
+            Cancel
+          </button>
+        </div>
+        {errors.map((msg) => (
+          <p key={msg} className="px-2 text-xs text-red-600">{msg}</p>
+        ))}
+      </form>
     </li>
   );
 }
