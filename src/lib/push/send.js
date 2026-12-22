@@ -107,19 +107,22 @@ export async function sendDueReminders() {
   for (const reminder of due) {
     // "Claim" the reminder before sending: only update it if it is STILL unsent.
     // If two timers ever run at once, only one of them wins, so you never get
-    // the same reminder twice.
-    const claim = await Reminder.updateOne(
-      { _id: reminder._id, sent: false },
-      { $set: { sent: true, sentAt: now } }
-    );
-    if (claim.modifiedCount === 0) continue;
+    // the same reminder twice. It also checks the time again, because the
+    // reminder may have been edited to a later time since we looked it up;
+    // and we send the reminder as it is now, with any new message.
+    const claimed = await Reminder.findOneAndUpdate(
+      { _id: reminder._id, sent: false, remindAt: { $lte: now } },
+      { $set: { sent: true, sentAt: now } },
+      { new: true }
+    ).lean();
+    if (!claimed) continue;
 
-    userIds.add(reminder.userId.toString());
-    await pushToUser(reminder.userId, {
+    userIds.add(claimed.userId.toString());
+    await pushToUser(claimed.userId, {
       title: "Orbit reminder",
-      body: reminder.message,
-      url: reminder.eventId ? "/calendar" : "/reminders",
-      tag: reminder._id.toString(),
+      body: claimed.message,
+      url: claimed.eventId ? "/calendar" : "/reminders",
+      tag: claimed._id.toString(),
     });
     sent++;
   }
