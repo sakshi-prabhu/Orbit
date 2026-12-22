@@ -58,6 +58,9 @@ const NewReminderSchema = z.object({
     .refine((d) => d.getTime() > Date.now() - 60_000, { error: "Pick a time in the future." }),
 });
 
+// For edits both fields are optional: only what changed is sent.
+const ReminderChangesSchema = NewReminderSchema.partial();
+
 // --- Writing ---------------------------------------------------------------
 
 // Returns { reminder } or { errors }.
@@ -68,6 +71,29 @@ export async function createReminder(userId, input) {
   await connectDB();
   const doc = await Reminder.create({ ...parsed.data, userId });
   return { reminder: toPlain(doc) };
+}
+
+// Change the message and/or the time of one of your own reminders.
+// Returns { reminder }, { errors }, or { notFound: true }.
+//
+// Only reminders that are still waiting can change:
+//   - a sent one is history (and is removed after 7 days anyway);
+//   - an event's reminder is rebuilt from the event each time the event is
+//     saved (see setEventReminder), so it's changed from the Calendar instead.
+// Those are left out by the query itself, so if the timer sends the reminder
+// a moment before you press Save, the edit is simply "not found".
+export async function updateReminder(userId, reminderId, changes) {
+  if (!mongoose.isValidObjectId(reminderId)) return { notFound: true };
+  const parsed = ReminderChangesSchema.safeParse(changes ?? {});
+  if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors };
+
+  await connectDB();
+  const doc = await Reminder.findOneAndUpdate(
+    { _id: reminderId, userId, sent: false, eventId: null }, // eventId: null also matches "no eventId"
+    { $set: parsed.data },
+    { new: true, runValidators: true }
+  ).lean();
+  return doc ? { reminder: toPlain(doc) } : { notFound: true };
 }
 
 // Returns { deleted: true } or { notFound: true }.

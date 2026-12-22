@@ -6,7 +6,7 @@
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
 import { requireUserId } from "@/lib/auth/dal";
-import { createReminder, deleteReminder, remindersTag } from "@/lib/data/reminders";
+import { createReminder, deleteReminder, remindersTag, updateReminder } from "@/lib/data/reminders";
 import { pushToUser, removeSubscription, saveSubscription } from "@/lib/push/send";
 
 async function currentUserId() {
@@ -22,6 +22,17 @@ export async function addReminder(input) {
   if (result.errors) return { errors: result.errors };
 
   updateTag(remindersTag(userId));
+  return { ok: true };
+}
+
+// editReminder(id, { message?, remindAt? }): only the fields that changed.
+// Returns { ok }, { errors }, or { notFound } (already sent, or deleted).
+export async function editReminder(reminderId, changes) {
+  const userId = await currentUserId();
+  const result = await updateReminder(userId, reminderId, changes);
+  updateTag(remindersTag(userId)); // even on notFound: the page then shows it as sent
+  if (result.errors) return { errors: result.errors };
+  if (result.notFound) return { notFound: true };
   return { ok: true };
 }
 
