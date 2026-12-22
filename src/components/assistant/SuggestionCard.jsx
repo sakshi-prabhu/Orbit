@@ -1,15 +1,15 @@
 "use client";
-// Something the assistant wants to add or tick off. Nothing is saved until you confirm it.
+// Something the assistant wants to add, tick off, change or delete. Nothing happens until you confirm it.
 // The day and time can be corrected on the card first.
 // Saving uses the same server actions as the normal pages, with the same checks.
 import { useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { Bell, CalendarDays, Check, CheckSquare, CircleCheck, Flame, StickyNote } from "lucide-react";
-import { saveEvent } from "@/app/actions/events";
-import { addHabit, changeHabit } from "@/app/actions/habits";
-import { saveNote } from "@/app/actions/notes";
-import { addReminder } from "@/app/actions/reminders";
-import { addTask, setTaskDone } from "@/app/actions/tasks";
+import { Bell, CalendarDays, Check, CheckSquare, CircleCheck, Flame, Pencil, StickyNote, Trash2, Undo2 } from "lucide-react";
+import { changeEvent, removeEvent, saveEvent } from "@/app/actions/events";
+import { addHabit, changeHabit, removeHabit } from "@/app/actions/habits";
+import { addToNote, removeNote, saveNote } from "@/app/actions/notes";
+import { addReminder, editReminder, removeReminder } from "@/app/actions/reminders";
+import { addTask, editTask, removeTask, setTaskDone } from "@/app/actions/tasks";
 import { dayString } from "@/lib/utils/dates";
 
 // The browser turns a local day and time into an exact moment (it knows the time zone).
@@ -80,12 +80,104 @@ const KINDS = {
     details: (s) => [s.content],
     save: (s) => saveNote({ title: s.title, content: s.content }),
   },
+  undone: {
+    label: "Untick",
+    button: "Untick",
+    confirmed: "Unticked",
+    declined: "Not changed",
+    fields: [],
+    icon: Undo2,
+    details: (s) => [s.what === "habit" ? "Habit, for today" : "Task"],
+    save: (s) => (s.what === "habit" ? changeHabit(s.id, { day: dayString(), done: false }) : setTaskDone(s.id, false)),
+  },
+  edit: {
+    label: "Change",
+    button: "Save change",
+    confirmed: "Changed",
+    declined: "Not changed",
+    heading: (s) => s.name,
+    fields: (s) => EDIT_FIELDS[s.what] ?? [],
+    icon: Pencil,
+    details: (s) => [
+      ITEM_LABELS[s.what],
+      s.title && `Rename to "${s.title}"`,
+      s.what === "task" && (s.day ?? "") !== (s.from?.day ?? "") && (s.day ? `Due ${dayLabel(s.day)}` : "No due date"),
+      s.what === "task" && s.priority !== s.from?.priority && `${s.priority} priority`,
+      moved(s) && `Move to ${dayLabel(s.day)}${s.time ? `, ${s.time}` : s.what === "event" ? ", all day" : ""}`,
+      s.addText && `Add: ${s.addText}`,
+    ],
+    save: saveEdit,
+  },
+  delete: {
+    label: "Delete",
+    button: "Delete",
+    confirmed: "Deleted",
+    declined: "Kept",
+    danger: true,
+    heading: (s) => s.name,
+    fields: [],
+    icon: Trash2,
+    details: (s) => [ITEM_LABELS[s.what], s.day && dayLabel(s.day), s.time],
+    save: (s) => ({ task: removeTask, event: removeEvent, reminder: removeReminder, note: removeNote, habit: removeHabit })[s.what](s.id),
+  },
 };
+
+const ITEM_LABELS = { task: "Task", event: "Event", reminder: "Reminder", note: "Note", habit: "Habit" };
+
+// What can be corrected on a "change" card before saving.
+const EDIT_FIELDS = {
+  task: [{ name: "day", type: "date", label: "Due date (empty = none)" }],
+  event: [
+    { name: "day", type: "date", label: "Day", required: true },
+    { name: "time", type: "time", label: "Start time (empty = all day)" },
+  ],
+  reminder: [
+    { name: "day", type: "date", label: "Day", required: true },
+    { name: "time", type: "time", label: "Time", required: true },
+  ],
+};
+
+// Has an event or reminder moved to another day or time?
+const moved = (s) => (s.what === "event" || s.what === "reminder") && ((s.day ?? "") !== (s.from?.day ?? "") || (s.time ?? "") !== (s.from?.time ?? ""));
+
+// Saves a "change" card. Only what really changed is sent, so an overdue task or
+// a past event can still be renamed without the old day being checked again.
+async function saveEdit(s) {
+  const changes = {};
+  if (s.what === "task") {
+    if (s.title) changes.title = s.title;
+    if (s.priority && s.priority !== s.from?.priority) changes.priority = s.priority;
+    if ((s.day ?? "") !== (s.from?.day ?? "")) changes.dueDate = s.day ?? "";
+    return isEmpty(changes) ?? editTask(s.id, changes);
+  }
+  if (s.what === "event") {
+    if (s.title) changes.title = s.title;
+    if (moved(s)) Object.assign(changes, s.time ? { start: moment(s.day, s.time).toISOString(), allDay: false } : { start: s.day, allDay: true });
+    return isEmpty(changes) ?? changeEvent(s.id, changes);
+  }
+  if (s.what === "reminder") {
+    if (s.title) changes.message = s.title;
+    if (moved(s)) changes.remindAt = moment(s.day, s.time).toISOString();
+    return isEmpty(changes) ?? editReminder(s.id, changes);
+  }
+  if (s.what === "note") {
+    if (s.title) {
+      const renamed = await saveNote({ id: s.id, title: s.title });
+      if (!renamed.ok) return renamed;
+    }
+    return s.addText ? addToNote(s.id, s.addText) : { ok: true };
+  }
+  return s.title ? changeHabit(s.id, { name: s.title }) : isEmpty(changes);
+}
+
+const isEmpty = (changes) => (Object.keys(changes).length === 0 ? { errors: { changes: ["There's nothing to change."] } } : null);
 
 export default function SuggestionCard({ suggestion, onChange }) {
   const [error, setError] = useState(null);
   const [pending, startTransition] = useTransition();
-  const { label, icon: Icon, fields, details, save, button = "Add", confirmed = "Added", declined = "Not added" } = KINDS[suggestion.kind];
+  const kind = KINDS[suggestion.kind];
+  const { label, icon: Icon, details, save, heading, danger, button = "Add", confirmed = "Added", declined = "Not added" } = kind;
+  const fields = typeof kind.fields === "function" ? kind.fields(suggestion) : kind.fields;
   const isNew = suggestion.status === "new";
   const incomplete = fields.some((f) => f.required && !suggestion[f.name]);
 
@@ -114,7 +206,7 @@ export default function SuggestionCard({ suggestion, onChange }) {
       <div className="flex items-start gap-3">
         <Icon size={18} className="mt-0.5 shrink-0 text-indigo-600 dark:text-indigo-400" aria-label={label} />
         <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-medium">{suggestion.title || suggestion.message || suggestion.name || "Untitled"}</p>
+          <p className="break-words text-sm font-medium">{heading?.(suggestion) || suggestion.title || suggestion.message || suggestion.name || "Untitled"}</p>
           <p className="line-clamp-6 whitespace-pre-line break-words text-xs text-zinc-500">
             {label}
             {!incomplete && ` · ${details(suggestion).filter(Boolean).join(" · ")}`}
@@ -147,8 +239,12 @@ export default function SuggestionCard({ suggestion, onChange }) {
             <button onClick={() => onChange({ status: "dismissed" })} disabled={pending} className="rounded-lg px-3 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">
               No thanks
             </button>
-            <button onClick={add} disabled={pending || incomplete} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-white hover:bg-indigo-700 disabled:opacity-60">
-              {pending ? "Saving…" : button}
+            <button
+              onClick={add}
+              disabled={pending || incomplete}
+              className={`rounded-lg px-3 py-1.5 text-white disabled:opacity-60 ${danger ? "bg-red-600 hover:bg-red-700" : "bg-indigo-600 hover:bg-indigo-700"}`}
+            >
+              {pending ? (danger ? "Deleting…" : "Saving…") : button}
             </button>
           </>
         )}

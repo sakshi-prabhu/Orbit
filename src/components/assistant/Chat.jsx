@@ -102,7 +102,7 @@ export default function Chat() {
       {messages.length === 0 ? (
         <div className="flex flex-col gap-3 py-6">
           <p className="text-sm text-zinc-500">
-            Ask about your tasks, calendar, reminders, notes and habits, or ask me to add something or tick it off. I run on your own
+            Ask about your tasks, calendar, reminders, notes and habits, or ask me to add, change, delete or tick off something. I run on your own
             computer, so nothing you write here leaves it. The first answer can take a while.
           </p>
           <div className="flex flex-wrap gap-2">
