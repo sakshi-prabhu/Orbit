@@ -1,4 +1,4 @@
-// The "suggest_..." tools: how the assistant adds things and ticks them off.
+// The "suggest_..." tools: how the assistant adds, ticks off, changes and deletes things.
 //
 // They DON'T save anything. Each one becomes a card on the page with an Add
 // button, and only the user's click saves it. Small models sometimes get a date
@@ -10,6 +10,10 @@ const day = z.iso.date({ error: "must be a real date as YYYY-MM-DD" });
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { error: "must be a 24-hour time as HH:MM" });
 // Small models sometimes send "" for something they mean to leave out.
 const optional = (schema) => z.preprocess((v) => (v === "" || v === null ? undefined : v), schema.optional());
+
+const ITEM_KINDS = ["task", "event", "reminder", "note", "habit"];
+const id = z.string().max(50);
+const name = z.string().max(200);
 
 // What a suggestion of each kind must contain. Also used to check the
 // suggestions the browser sends back as part of the conversation.
@@ -32,6 +36,22 @@ export const SUGGESTIONS = {
   // Ticking off a task, or a habit for today. find-done.js fills in which one.
   done: z.object({ what: z.enum(["task", "habit"]), id: z.string().max(50), name: z.string().max(200) }),
   note: z.object({ title: z.string().trim().max(200), content: z.string().max(10_000) }),
+  // Unticking, changing and deleting something that exists. find-done.js fills in which one.
+  undone: z.object({ what: z.enum(["task", "habit"]), id, name }),
+  delete: z.object({ what: z.enum(ITEM_KINDS), id, name, day: optional(day), time: optional(time) }),
+  // The day and time hold the values the card will save (the old ones if they don't
+  // change); `from` holds the old ones, so only real changes are sent.
+  edit: z.object({
+    what: z.enum(ITEM_KINDS),
+    id,
+    name,
+    title: optional(z.string().trim().min(1).max(200)),
+    day: optional(day),
+    time: optional(time),
+    priority: optional(z.enum(["low", "medium", "high"])),
+    addText: optional(z.string().trim().min(1).max(5000)),
+    from: z.object({ day: optional(day), time: optional(time), priority: optional(z.enum(["low", "medium", "high"])) }).optional(),
+  }),
 };
 
 const text = (description) => ({ type: "string", description });
@@ -84,4 +104,33 @@ export const suggestTools = [
     ["name"]
   ),
   tool("note", "Save a note.", { title: text("Short title"), content: text("The full text of the note") }, ["title", "content"]),
+  tool(
+    "undone",
+    "Untick a task or habit that was marked as done by mistake.",
+    { name: text("The task or habit, in the user's words") },
+    ["name"]
+  ),
+  tool(
+    "edit",
+    "Change something the user already has: rename it, move it to another day or time, change a task's priority, or add text to a note. Pass only what changes.",
+    {
+      what: { type: "string", enum: ITEM_KINDS, description: "Optional: the kind of thing, if known" },
+      name: text("The thing to change, in the user's words, such as 'dentist' or 'shopping list'"),
+      title: text("New name. Leave out if it stays the same."),
+      day: text("New day, YYYY-MM-DD. For a task, its due date. Leave out if it stays the same."),
+      time: text("New time, 24-hour HH:MM. Leave out if it stays the same."),
+      priority: { type: "string", enum: ["low", "medium", "high"], description: "New priority of a task" },
+      addText: text("Text to add at the end of a note"),
+    },
+    ["name"]
+  ),
+  tool(
+    "delete",
+    "Delete something the user already has. Also for cancelling an event or a reminder.",
+    {
+      what: { type: "string", enum: ITEM_KINDS, description: "Optional: the kind of thing, if known" },
+      name: text("The thing to delete, in the user's words, such as 'dentist' or 'electricity bill'"),
+    },
+    ["name"]
+  ),
 ];

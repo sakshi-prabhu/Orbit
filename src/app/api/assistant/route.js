@@ -5,7 +5,7 @@
 // page can show words as they're written. Each line is one of
 //   { type: "text", text }              more of the answer
 //   { type: "status", text }            e.g. "Looking at your tasks…"
-//   { type: "suggestion", suggestion }  a card with an Add button
+//   { type: "suggestion", suggestion }  a card the user confirms (add, tick off, change, delete)
 //   { type: "error", text }             something went wrong
 import * as z from "zod";
 import { answer } from "@/lib/ai/assistant";
@@ -17,7 +17,7 @@ const status = z.enum(["new", "added", "dismissed"]);
 // A card can be half edited (say, its day cleared) while the user asks something
 // else, so incomplete ones are left out instead of refusing the whole question.
 const Suggestions = z
-  .array(z.looseObject({ kind: z.enum(["task", "event", "reminder", "habit", "note", "done"]), status }))
+  .array(z.looseObject({ kind: z.enum(["task", "event", "reminder", "habit", "note", "done", "undone", "edit", "delete"]), status }))
   .max(20)
   .transform((list) =>
     list.flatMap(({ kind, status, ...fields }) => {
