@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Orbit's icon, square (no rounded corners) for phones that cut their own shape: a planet with a ring around it, on indigo.
+       The source for every icon size; scripts/make-icons.sh turns it into the PNGs. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#4338ca"/>
+    </linearGradient>
+    <!-- the planet, a little larger: the gap in front of it is only drawn here -->
+    <clipPath id="planet"><circle cx="256" cy="250" r="86"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g transform="rotate(-24 256 256)">
+    <ellipse cx="256" cy="256" rx="170" ry="66" fill="none" stroke="#fff" stroke-width="22"/>
+    <circle cx="256" cy="250" r="78" fill="#fff"/>
+    <!-- the front of the ring passes over the planet, with a thin gap so it reads as in front -->
+    <path d="M86 256 A170 66 0 0 0 426 256" fill="none" stroke="#5153e6" stroke-width="40" clip-path="url(#planet)"/>
+    <path d="M86 256 A170 66 0 0 0 426 256" fill="none" stroke="#fff" stroke-width="22"/>
+    <!-- a small moon travelling on the ring -->
+    <circle cx="414" cy="279" r="27" fill="#c7d2fe" stroke="#4c4ee0" stroke-width="10"/>
+  </g>
+</svg>
