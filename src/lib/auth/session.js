@@ -20,12 +20,12 @@ function getKey() {
   return new TextEncoder().encode(secret);
 }
 
-// Make a signed token for this user.
-export async function encrypt(payload) {
+// Make a signed token. It lasts as long as a login unless told otherwise.
+export async function encrypt(payload, lifetime = `${SESSION_DAYS}d`) {
   return new SignJWT(payload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_DAYS}d`)
+    .setExpirationTime(lifetime)
     .sign(getKey());
 }
 

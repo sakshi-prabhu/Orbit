@@ -10,7 +10,15 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, trim: true, lowercase: true },
     // select: false = left out of every query unless asked for with .select("+passwordHash"),
     // so it can't leak by accident when we load a user for the page.
-    passwordHash: { type: String, required: true, select: false },
+    // Missing for people who only use Google.
+    passwordHash: {
+      type: String,
+      required: [function () { return !this.googleId; }, "A password or a Google account is needed."],
+      select: false,
+    },
+    // Google's own id for this person, if they sign in with Google.
+    // sparse: the "unique" rule skips everyone who doesn't have one.
+    googleId: { type: String, unique: true, sparse: true },
   },
   { timestamps: true }
 );
