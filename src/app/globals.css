@@ -46,8 +46,35 @@ body {
   animation: fade-up 0.4s ease-out both;
 }
 
+/* The front page's day ring: the line is drawn from sunrise to noon while the
+   moon travels along its end. Used by components/landing/DayRing.jsx. */
+@keyframes day-ring-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes day-ring-travel {
+  from {
+    transform: rotate(-90deg);
+  }
+}
+
+.day-ring-line {
+  stroke-dasharray: 1;
+  animation: day-ring-draw 1.4s ease-in-out both;
+}
+
+.day-ring-moon {
+  /* the middle of the ring, in the drawing's own units */
+  transform-origin: 300px 250px;
+  animation: day-ring-travel 1.4s ease-in-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .fade-up {
+  .fade-up,
+  .day-ring-line,
+  .day-ring-moon {
     animation: none;
   }
 }

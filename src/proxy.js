@@ -1,6 +1,8 @@
 // Proxy runs before every page request (it used to be called "middleware").
 // Here it does one quick check: is there a valid session cookie?
 // If not, it sends the visitor to /login before the page even starts loading.
+// The front page "/" is the other way round: it's for visitors, so someone who
+// is logged in goes straight to Today.
 //
 // This is only the first gate. It checks the cookie's signature but not the
 // database, so pages and API routes still check for themselves through
@@ -15,6 +17,9 @@ export default async function proxy(request) {
   if (PUBLIC_PAGES.includes(pathname)) return NextResponse.next();
 
   const session = await decrypt(request.cookies.get(SESSION_COOKIE)?.value);
+  if (pathname === "/") {
+    return session?.userId ? NextResponse.redirect(new URL("/today", request.nextUrl)) : NextResponse.next();
+  }
   if (!session?.userId) {
     return NextResponse.redirect(new URL("/login", request.nextUrl));
   }
