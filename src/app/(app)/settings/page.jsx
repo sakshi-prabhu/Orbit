@@ -1,3 +1,4 @@
+import Link from "next/link";
 import InstallCard from "@/components/layout/InstallCard";
 import LogoutButton from "@/components/layout/LogoutButton";
 
@@ -11,6 +12,7 @@ export default function SettingsPage() {
         <h2 className="mb-2 font-medium">Account</h2>
         <LogoutButton />
       </section>
+      <Link href="/privacy" className="text-sm text-indigo-600 hover:underline dark:text-indigo-400">Privacy: what Orbit saves</Link>
     </div>
   );
 }

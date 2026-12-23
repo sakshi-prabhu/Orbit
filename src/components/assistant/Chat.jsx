@@ -5,6 +5,7 @@
 // It sits at the top of the Today page. A long chat scrolls inside its own box,
 // so the day's lists below it stay in place.
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUp, Sparkles, SquarePen, Square } from "lucide-react";
 import SuggestionCard from "./SuggestionCard";
@@ -176,7 +177,8 @@ export default function Chat({ name = "", today = null }) {
         )}
       </form>
       <p className="text-center text-xs text-zinc-500">
-        The assistant can make mistakes. Nothing changes until you confirm it on a card.
+        The assistant can make mistakes. Nothing changes until you confirm it on a card. Questions are sent to Google or Groq, so don&apos;t share secrets.{" "}
+        <Link href="/privacy" className="underline">Privacy</Link>
       </p>
     </div>
   );

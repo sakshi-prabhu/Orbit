@@ -8,7 +8,7 @@
 import { NextResponse } from "next/server";
 import { decrypt, SESSION_COOKIE } from "@/lib/auth/session";
 
-const PUBLIC_PAGES = ["/login", "/login/connect", "/signup"];
+const PUBLIC_PAGES = ["/login", "/login/connect", "/signup", "/privacy"];
 
 export default async function proxy(request) {
   const { pathname } = request.nextUrl;
