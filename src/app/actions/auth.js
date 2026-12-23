@@ -13,6 +13,8 @@ import { connectDB } from "@/lib/db/connect";
 import User from "@/models/User";
 import { createSession, decrypt, deleteSession } from "@/lib/auth/session";
 import { CONNECT_COOKIE, googleEnabled } from "@/lib/auth/google";
+import { clientIp } from "@/lib/auth/client-ip";
+import { giveBackPasswordTry, takePasswordTry, takeSignup } from "@/lib/data/attempts";
 import { connectGoogleUser } from "@/lib/data/users";
 import { LoginSchema, SignupSchema } from "@/lib/auth/definitions";
 
@@ -25,6 +27,9 @@ export async function signup(prevState, formData) {
     return { errors: z.flattenError(parsed.error).fieldErrors, values };
   }
   const { name, email, password } = parsed.data;
+
+  const tooMany = await takeSignup(await clientIp());
+  if (tooMany) return { message: tooMany, values };
 
   // 2. Save the user, with a hash of the password (10 = how slow the hash is; slower is harder to crack).
   await connectDB();
@@ -54,6 +59,11 @@ export async function login(prevState, formData) {
   }
   const { email, password } = parsed.data;
 
+  // Too many wrong passwords lately? Then don't even check this one.
+  const ip = await clientIp();
+  const tooMany = await takePasswordTry(email, ip);
+  if (tooMany) return { message: tooMany, values };
+
   await connectDB();
   const user = await User.findOne({ email }).select("+passwordHash");
 
@@ -66,6 +76,7 @@ export async function login(prevState, formData) {
     return { message: `Wrong email or password.${hint}`, values };
   }
 
+  await giveBackPasswordTry(email, ip);
   await createSession(user._id.toString());
   redirect("/today");
 }
@@ -77,9 +88,15 @@ export async function connectGoogle(prevState, formData) {
   const profile = (await decrypt(cookieStore.get(CONNECT_COOKIE)?.value))?.connect;
   if (!profile) redirect("/login?error=google-expired");
 
+  // The same limit as the login form, so this page isn't a way around it.
+  const ip = await clientIp();
+  const tooMany = await takePasswordTry(profile.email, ip);
+  if (tooMany) return { errors: { password: [tooMany] } };
+
   const user = await connectGoogleUser(profile, String(formData.get("password") ?? ""));
   if (!user) return { errors: { password: ["Wrong password."] } };
 
+  await giveBackPasswordTry(profile.email, ip);
   cookieStore.delete(CONNECT_COOKIE);
   await createSession(user._id.toString());
   redirect("/today");
