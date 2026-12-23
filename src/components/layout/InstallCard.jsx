@@ -71,7 +71,7 @@ export default function InstallCard() {
 
 function Card({ children }) {
   return (
-    <section className="flex max-w-md flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
       <h2 className="font-medium">Install Orbit</h2>
       {children}
     </section>

@@ -1,5 +1,5 @@
 // GET /api/auth/google/callback: Google sends the browser back here.
-// Ends in one of three places: /today (logged in), /login/connect (this email
+// Ends in one of three places: /today or /settings (logged in), /login/connect (this email
 // already has a password account), or /login with a message.
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -36,7 +36,7 @@ export async function GET(request) {
       next = "/login/connect";
     } else {
       await createSession(user._id.toString());
-      next = "/today";
+      next = flow.to ?? "/today";
     }
   } catch (err) {
     console.error("Google sign-in failed:", err.message);

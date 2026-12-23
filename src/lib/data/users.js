@@ -1,8 +1,19 @@
-// Finding and making accounts for people who sign in with Google.
+// Accounts: signing in with Google, and what the Settings page can change.
 import "server-only";
 import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/db/connect";
 import User from "@/models/User";
+import AssistantUsage from "@/models/AssistantUsage";
+import Event from "@/models/Event";
+import Habit from "@/models/Habit";
+import Note from "@/models/Note";
+import PushSubscription from "@/models/PushSubscription";
+import Reminder from "@/models/Reminder";
+import Task from "@/models/Task";
+
+// Everything that belongs to a user. A new model with a userId must be added here,
+// or its rows are left behind when someone deletes their account.
+const OWNED = [Task, Event, Reminder, Note, Habit, PushSubscription, AssistantUsage];
 
 // Returns one of:
 //   { user }                 log them in (found, or a new account just made)
@@ -43,4 +54,44 @@ export async function connectGoogleUser({ googleId, email }, password) {
     { googleId },
     { returnDocument: "after" }
   );
+}
+
+// --- The Settings page -----------------------------------------------------------
+
+// { name, email, hasPassword, hasGoogle }, or null if there's no such user.
+export async function getAccount(userId) {
+  await connectDB();
+  const user = await User.findById(userId).select("name email googleId +passwordHash").lean();
+  if (!user) return null;
+  return { name: user.name, email: user.email, hasPassword: Boolean(user.passwordHash), hasGoogle: Boolean(user.googleId) };
+}
+
+export async function renameUser(userId, name) {
+  await connectDB();
+  await User.updateOne({ _id: userId }, { $set: { name } });
+}
+
+export async function checkPassword(userId, password) {
+  await connectDB();
+  const user = await User.findById(userId).select("+passwordHash").lean();
+  return Boolean(user?.passwordHash) && bcrypt.compare(password, user.passwordHash);
+}
+
+// Also ends every login made before now. The caller logs this browser in again.
+export async function setPassword(userId, password) {
+  const passwordHash = await bcrypt.hash(password, 10);
+  // Whole seconds, like the time in the login cookie, so the new login isn't "too old".
+  const sessionsFrom = new Date(Math.floor(Date.now() / 1000) * 1000);
+  await connectDB();
+  await User.updateOne({ _id: userId }, { $set: { passwordHash, sessionsFrom } });
+}
+
+// The user goes after their data: if something fails halfway, they can still log
+// in and try again. Then once more, for anything another device saved meanwhile.
+export async function deleteUser(userId) {
+  await connectDB();
+  const deleteData = () => Promise.all(OWNED.map((model) => model.deleteMany({ userId })));
+  await deleteData();
+  await User.deleteOne({ _id: userId });
+  await deleteData();
 }

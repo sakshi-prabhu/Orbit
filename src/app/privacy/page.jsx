@@ -57,7 +57,7 @@ export default function PrivacyPage() {
 
       <Part title="Deleting your data">
         <p>
-          You can delete anything you added at any time. Finished tasks are deleted by themselves after 15 days, and sent reminders after 7.
+          You can delete anything you added at any time, or your whole account and everything in it on the Settings page. Finished tasks are deleted by themselves after 15 days, and sent reminders after 7.
         </p>
         <Suspense fallback={null}>
           <Contact />
@@ -74,7 +74,7 @@ async function Contact() {
   if (!email) return null;
   return (
     <p>
-      To have your whole account deleted, or to ask anything about your data, write to{" "}
+      To ask anything about your data, write to{" "}
       <a href={`mailto:${email}`} className="text-indigo-600 hover:underline dark:text-indigo-400">{email}</a>.
     </p>
   );

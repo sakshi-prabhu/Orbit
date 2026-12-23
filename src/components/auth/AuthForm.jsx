@@ -77,7 +77,7 @@ export function SubmitButton({ pending, children }) {
 
 // Choosing a password: typed twice, to catch a typing mistake.
 // What was typed is kept in state, so it's still there after the server reports an error.
-function NewPasswordFields({ errors }) {
+export function NewPasswordFields({ label = "Password", errors }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [leftConfirm, setLeftConfirm] = useState(false);
@@ -88,7 +88,7 @@ function NewPasswordFields({ errors }) {
 
   return (
     <>
-      <Field label="Password" name="password" type="password" autoComplete="new-password"
+      <Field label={label} name="password" type="password" autoComplete="new-password"
         value={password} onChange={(e) => setPassword(e.target.value)} errors={errors.password} />
       <div className="flex flex-col gap-1">
         <Field label="Confirm password" name="confirmPassword" type="password" autoComplete="new-password"
@@ -103,16 +103,16 @@ function NewPasswordFields({ errors }) {
 
 // A labelled input with its error messages underneath.
 // Password fields get an eye button that shows what was typed.
-export function Field({ label, name, errors, type, ...inputProps }) {
+export function Field({ label, name, id = name, errors, type, ...inputProps }) {
   const [visible, setVisible] = useState(false);
   const isPassword = type === "password";
   const EyeIcon = visible ? EyeOff : Eye;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={name} className="text-sm font-medium">{label}</label>
+      <label htmlFor={id} className="text-sm font-medium">{label}</label>
       <div className="relative">
         <input
-          id={name}
+          id={id}
           name={name}
           type={isPassword && visible ? "text" : type}
           required

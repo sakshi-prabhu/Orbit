@@ -1,11 +1,12 @@
 "use client";
 // Choose the sound and vibration of reminders on this device.
 // Picking one plays it, so you hear what you'll get.
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Play } from "lucide-react";
 import { loadAlert, playSound, saveAlert, SOUNDS, vibrate } from "@/lib/utils/reminder-alert";
 
 export default function AlertSettings() {
+  const selectId = useId(); // this card is on two pages, Reminders and Settings
   const [alert, setAlert] = useState(null);
   const [error, setError] = useState(false);
 
@@ -29,9 +30,9 @@ export default function AlertSettings() {
   return (
     <div className="flex flex-col gap-3 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="reminder-sound" className="mr-auto font-medium">Reminder sound</label>
+        <label htmlFor={selectId} className="mr-auto font-medium">Reminder sound</label>
         <select
-          id="reminder-sound"
+          id={selectId}
           value={alert.sound}
           onChange={(e) => change({ sound: e.target.value })}
           className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-zinc-900 outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"

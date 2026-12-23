@@ -1,5 +1,5 @@
 "use client";
-// The "Notifications on this device" card at the top of the Reminders page.
+// The "Notifications on this device" card, on the Reminders and Settings pages.
 //
 // Turning notifications on takes four steps, all in the browser except the last:
 //   1. register the service worker (public/sw.js), the script that shows notifications;
