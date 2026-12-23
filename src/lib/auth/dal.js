@@ -3,10 +3,23 @@
 // so the rules live in one file.
 import "server-only";
 import { redirect } from "next/navigation";
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { connectDB } from "@/lib/db/connect";
 import User from "@/models/User";
-import { getSessionUserId } from "./session";
+import { getSession } from "./session";
+
+export const userTag = (userId) => `user:${userId}`;
+
+// The logged-in user from the database, or null. A valid cookie isn't enough:
+// the account may have been deleted, or its password changed, on another device.
+async function findSessionUser() {
+  const session = await getSession();
+  if (!session) return null;
+  await connectDB();
+  const user = await User.findById(session.userId).select("name email sessionsFrom").lean();
+  if (!user || (user.sessionsFrom && session.iat * 1000 < user.sessionsFrom.getTime())) return null;
+  return user;
+}
 
 // For pages and components: returns { id, name, email }, or sends you to /login.
 //
@@ -18,12 +31,9 @@ export async function getCurrentUser() {
   "use cache: private";
   cacheLife("minutes");
 
-  const userId = await getSessionUserId();
-  if (!userId) redirect("/login");
-
-  await connectDB();
-  const user = await User.findById(userId).select("name email").lean();
+  const user = await findSessionUser();
   if (!user) redirect("/login");
+  cacheTag(userTag(user._id.toString()));
 
   // Send only what the page needs, as plain text (no Mongoose objects).
   return { id: user._id.toString(), name: user.name, email: user.email };
@@ -34,5 +44,6 @@ export async function getCurrentUser() {
 //   const userId = await requireUserId();
 //   if (!userId) return Response.json({ error: "Not logged in" }, { status: 401 });
 export async function requireUserId() {
-  return getSessionUserId();
+  const user = await findSessionUser();
+  return user ? user._id.toString() : null;
 }

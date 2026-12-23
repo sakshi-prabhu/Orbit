@@ -19,6 +19,9 @@ const userSchema = new mongoose.Schema(
     // Google's own id for this person, if they sign in with Google.
     // sparse: the "unique" rule skips everyone who doesn't have one.
     googleId: { type: String, unique: true, sparse: true },
+    // Logins made before this moment no longer count. Set when the password changes,
+    // so anyone else who was logged in is out. Missing = never happened.
+    sessionsFrom: Date,
   },
   { timestamps: true }
 );

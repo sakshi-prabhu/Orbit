@@ -60,9 +60,10 @@ export async function deleteSession() {
   cookieStore.delete(SESSION_COOKIE);
 }
 
-// The logged-in user's id, or null.
-export async function getSessionUserId() {
+// What the cookie says: { userId, iat }, or null. iat = when they logged in, in seconds.
+// It can't tell whether the account still exists: use src/lib/auth/dal.js for that.
+export async function getSession() {
   const cookieStore = await cookies();
   const payload = await decrypt(cookieStore.get(SESSION_COOKIE)?.value);
-  return payload?.userId ?? null;
+  return payload?.userId ? payload : null;
 }
