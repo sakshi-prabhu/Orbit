@@ -7,10 +7,13 @@
 // which the form uses to show error messages.
 import bcrypt from "bcryptjs";
 import * as z from "zod";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connectDB } from "@/lib/db/connect";
 import User from "@/models/User";
-import { createSession, deleteSession } from "@/lib/auth/session";
+import { createSession, decrypt, deleteSession } from "@/lib/auth/session";
+import { CONNECT_COOKIE, googleEnabled } from "@/lib/auth/google";
+import { connectGoogleUser } from "@/lib/data/users";
 import { LoginSchema, SignupSchema } from "@/lib/auth/definitions";
 
 export async function signup(prevState, formData) {
@@ -56,11 +59,28 @@ export async function login(prevState, formData) {
 
   // Same message whether the email or the password is wrong, so nobody can
   // use this form to find out which emails have accounts.
-  const ok = user && (await bcrypt.compare(password, user.passwordHash));
+  // An account made with Google has no password, so it can't be opened from here.
+  const ok = user?.passwordHash && (await bcrypt.compare(password, user.passwordHash));
   if (!ok) {
-    return { message: "Wrong email or password.", values };
+    const hint = googleEnabled() ? " If you joined with Google, use the Google button." : "";
+    return { message: `Wrong email or password.${hint}`, values };
   }
 
+  await createSession(user._id.toString());
+  redirect("/today");
+}
+
+// The form on /login/connect. Who Google said this is comes from our signed
+// cookie, never from the form, so it can't be changed in the browser.
+export async function connectGoogle(prevState, formData) {
+  const cookieStore = await cookies();
+  const profile = (await decrypt(cookieStore.get(CONNECT_COOKIE)?.value))?.connect;
+  if (!profile) redirect("/login?error=google-expired");
+
+  const user = await connectGoogleUser(profile, String(formData.get("password") ?? ""));
+  if (!user) return { errors: { password: ["Wrong password."] } };
+
+  cookieStore.delete(CONNECT_COOKIE);
   await createSession(user._id.toString());
   redirect("/today");
 }
