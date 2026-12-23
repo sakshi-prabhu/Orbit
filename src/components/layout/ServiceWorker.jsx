@@ -1,5 +1,5 @@
 "use client";
-// Two small jobs for every page, done once the page has loaded in the browser:
+// Three small jobs for every page, done once the page has loaded in the browser:
 //
 // 1. Register the service worker (public/sw.js). That's what makes Orbit
 //    installable as an app, shows the offline page, and shows notifications.
@@ -9,13 +9,18 @@
 //    Android send `beforeinstallprompt`; Safari doesn't). It usually arrives once,
 //    soon after the first page loads, so it's kept here for the Install button
 //    on the Settings page (see useInstallPrompt below), whichever page you're on.
+//
+// 3. Play Orbit's sound when a reminder arrives (src/lib/utils/reminder-alert.js).
 import { useEffect, useSyncExternalStore } from "react";
+import { listenForReminders } from "@/lib/utils/reminder-alert";
 
 let installPrompt = null; // the saved signal, or null
 const listeners = new Set();
 const notify = () => listeners.forEach((fn) => fn());
 
 export default function ServiceWorker() {
+  useEffect(() => listenForReminders(), []);
+
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});

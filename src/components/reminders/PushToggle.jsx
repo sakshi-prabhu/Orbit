@@ -8,6 +8,7 @@
 //   4. send that address to our server, which stores it (savePushSubscription).
 import { useEffect, useState } from "react";
 import { BellOff, BellRing, Send } from "lucide-react";
+import AlertSettings from "./AlertSettings";
 import { removePushSubscription, savePushSubscription, sendTestPush } from "@/app/actions/reminders";
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -110,6 +111,7 @@ export default function PushToggle() {
         )}
       </div>
       {note && <p className="text-xs text-zinc-500">{note}</p>}
+      {status === "on" && <AlertSettings />}
     </section>
   );
 }
