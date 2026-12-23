@@ -1,5 +1,7 @@
 // GET /api/health: a quick check that the server can reach the database.
 // Open http://localhost:3000/api/health in the browser to test it.
+// Anyone can open this address, so it only says yes or no. The reason for a
+// problem goes to the server's log.
 import { connection } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db/connect";
@@ -12,8 +14,9 @@ export async function GET() {
   try {
     await connectDB();
     await mongoose.connection.db.admin().ping();
-    return Response.json({ ok: true, database: mongoose.connection.name });
+    return Response.json({ ok: true });
   } catch (err) {
-    return Response.json({ ok: false, error: err.message }, { status: 503 });
+    console.error("[health] The database can't be reached:", err.message);
+    return Response.json({ ok: false }, { status: 503 });
   }
 }
