@@ -80,7 +80,7 @@ function Today({ name, data }) {
       {/* The assistant, with its greeting. Cards it shows save through the same
           actions, so the lists below update when you press Add. */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
-        <Chat embedded name={name} today={shown} />
+        <Chat name={name} today={shown} />
       </section>
 
       {error && <p role="alert" className="px-1 text-sm text-red-600">{error}</p>}

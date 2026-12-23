@@ -2,10 +2,8 @@
 // The chat: the conversation, the question box, and reading the streamed answer.
 // The conversation lives only on this page: reloading starts a new one.
 //
-// Used in two places:
-//   - the Assistant page (full size, heading and New chat at the top);
-//   - the Today page, with `embedded`: no heading, and the question box stays
-//     where it is instead of sticking to the bottom of the screen.
+// It sits at the top of the Today page. A long chat scrolls inside its own box,
+// so the day's lists below it stay in place.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUp, Sparkles, SquarePen, Square } from "lucide-react";
@@ -18,19 +16,22 @@ const EXAMPLES = ["What's on my week?", "Remind me to call mum tomorrow at 6 pm"
 
 // name: the user's name, for the greeting. today: what loadToday() returned,
 // for the greeting's one-line summary of the day (left out if not given).
-export default function Chat({ name = "", today = null, embedded = false }) {
+export default function Chat({ name = "", today = null }) {
   const router = useRouter();
   // { role: "user" | "assistant", content, suggestions?, error? }
   const [messages, setMessages] = useState([]);
   const [question, setQuestion] = useState("");
   const [status, setStatus] = useState(null); // text while the assistant is busy, null when it's idle
   const request = useRef(null); // the running request, so Stop can cancel it
-  const end = useRef(null);
+  const list = useRef(null); // the scrolling box
   const busy = status !== null;
 
+  // Follow the answer as it grows, by scrolling the chat's box and not the page.
+  // Editing a card doesn't count, so it won't jump away while you change a time.
+  const last = messages.at(-1);
   useEffect(() => {
-    if (messages.length > 0) end.current?.scrollIntoView({ block: "end" });
-  }, [messages, status]);
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [messages.length, last?.content, last?.suggestions?.length, last?.error, status]);
 
   // Changes the newest message, which is the answer being written.
   const updateAnswer = (change) => setMessages((list) => [...list.slice(0, -1), change(list.at(-1))]);
@@ -105,29 +106,19 @@ export default function Chat({ name = "", today = null, embedded = false }) {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      {/* Stays at the top while a long chat scrolls, so New chat is always in reach.
-          On the Today page there's no heading, and New chat only shows once there's a chat. */}
-      <div
-        className={
-          embedded
-            ? `${messages.length === 0 ? "hidden" : "flex"} justify-end`
-            : "sticky top-0 z-10 -mt-2 flex items-center justify-between gap-2 bg-background py-2"
-        }
-      >
-        {!embedded && <h1 className="text-2xl font-semibold">Assistant</h1>}
+      {messages.length > 0 && (
         <button
           type="button"
           onClick={newChat}
-          disabled={messages.length === 0}
-          className="flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm hover:bg-zinc-100 disabled:opacity-50 disabled:hover:bg-transparent dark:border-zinc-800 dark:hover:bg-zinc-900"
+          className="flex items-center gap-1.5 self-end rounded-lg border border-zinc-200 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-900"
         >
           <SquarePen size={16} /> New chat
         </button>
-      </div>
+      )}
       {messages.length === 0 ? (
-        <Greeting name={name} today={today} embedded={embedded} onAsk={ask} />
+        <Greeting name={name} today={today} onAsk={ask} />
       ) : (
-        <ul className="flex flex-1 flex-col gap-4" aria-live="polite">
+        <ul ref={list} className="flex max-h-[50dvh] flex-col gap-4 overflow-y-auto overscroll-contain pr-1" aria-live="polite">
           {messages.map((m, i) => (
             <li key={i} className={m.role === "user" ? "max-w-[85%] self-end" : "flex flex-col gap-2"}>
               {m.content && (
@@ -150,13 +141,12 @@ export default function Chat({ name = "", today = null, embedded = false }) {
         </ul>
       )}
 
-      {/* Stays in view at the bottom; on phones, above the navigation bar. */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           ask(question);
         }}
-        className={`${embedded ? "" : "sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-4"} flex items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-2 focus-within:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-950`}
+        className="flex items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-2 focus-within:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-950"
       >
         <textarea
           rows={1}
@@ -188,7 +178,6 @@ export default function Chat({ name = "", today = null, embedded = false }) {
       <p className="text-center text-xs text-zinc-500">
         The assistant can make mistakes. Nothing changes until you confirm it on a card.
       </p>
-      <div ref={end} />
     </div>
   );
 }
@@ -197,17 +186,17 @@ export default function Chat({ name = "", today = null, embedded = false }) {
 // a line about the day, and example questions to tap.
 // It's written here in the browser, not by the AI model, so it shows at once
 // (the model can take a while) and always uses the user's own clock.
-function Greeting({ name, today, embedded, onAsk }) {
+function Greeting({ name, today, onAsk }) {
   const isBrowser = useIsBrowser();
   // The server doesn't know the user's time, so the greeting waits for the browser.
-  if (!isBrowser) return <div className={embedded ? "h-28" : "h-40"} aria-hidden />;
+  if (!isBrowser) return <div className="h-28" aria-hidden />;
 
   const first = firstName(name);
   const hello = first ? `${greetingFor()}, ${first} 👋` : `${greetingFor()} 👋`;
   const summary = today ? summarize(pickToday(today, dayString())) : null;
 
   return (
-    <div className={`flex flex-col gap-4 ${embedded ? "" : "py-6"}`}>
+    <div className="flex flex-col gap-4">
       <div className="fade-up flex gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white" aria-hidden>
           <Sparkles size={18} />
@@ -232,12 +221,6 @@ function Greeting({ name, today, embedded, onAsk }) {
           </button>
         ))}
       </div>
-      {!embedded && (
-        <p className="fade-up text-xs text-zinc-500 sm:pl-12" style={{ animationDelay: "450ms" }}>
-          Ask about your tasks, calendar, reminders, notes and habits, or ask me to add, change, delete or tick off something. I run on your own
-          computer, so nothing you write here leaves it. The first answer can take a while.
-        </p>
-      )}
     </div>
   );
 }

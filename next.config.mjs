@@ -14,6 +14,10 @@ const nextConfig = {
       },
     ];
   },
+  // The assistant used to have its own page; old bookmarks open Today, where it is now.
+  async redirects() {
+    return [{ source: "/assistant", destination: "/today", permanent: false }];
+  },
   partialPrefetching: true,
   turbopack: {
     // The project root is this folder (ignores a stray package-lock.json in the home folder).

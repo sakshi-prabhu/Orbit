@@ -8,15 +8,12 @@ import {
   Bell,
   StickyNote,
   Flame,
-  Sparkles,
   Settings,
 } from "lucide-react";
 
 export const navItems = [
-  // First: the page that opens after login, with everything for today.
+  // First: the page that opens after login, with the assistant and everything for today.
   { href: "/today", label: "Today", icon: Sun },
-  // Next, because it can look things up and add things for all the other pages.
-  { href: "/assistant", label: "Assistant", icon: Sparkles },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/reminders", label: "Reminders", icon: Bell },
