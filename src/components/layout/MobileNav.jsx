@@ -1,6 +1,6 @@
 // Mobile navigation: a bar fixed to the bottom of the screen (hidden on desktop via "md:hidden").
 // The bottom padding keeps it above an iPhone's home bar when Orbit runs as an app.
-// Settings is left out here to keep the bar uncluttered; it'll be reachable from the Assistant/Settings later.
+// Settings is left out to keep the bar uncluttered: it's the gear at the top (MobileHeader).
 import NavLink from "./NavLink";
 import { navItems } from "./nav-items";
 
