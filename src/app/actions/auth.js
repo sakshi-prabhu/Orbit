@@ -22,10 +22,12 @@ export async function signup(prevState, formData) {
   const values = { name: formData.get("name"), email: formData.get("email") };
 
   // 1. Check the form.
-  const parsed = SignupSchema.safeParse({ ...values, password: formData.get("password") });
-  if (!parsed.success) {
-    return { errors: z.flattenError(parsed.error).fieldErrors, values };
-  }
+  const typed = formData.get("password");
+  const parsed = SignupSchema.safeParse({ ...values, password: typed });
+  const errors = parsed.success ? {} : z.flattenError(parsed.error).fieldErrors;
+  // The form checks this too, but the server has the last word.
+  if (typed !== formData.get("confirmPassword")) errors.confirmPassword = ["The passwords don't match."];
+  if (!parsed.success || errors.confirmPassword) return { errors, values };
   const { name, email, password } = parsed.data;
 
   const tooMany = await takeSignup(await clientIp());
