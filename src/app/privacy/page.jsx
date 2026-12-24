@@ -7,7 +7,7 @@ import Link from "next/link";
 
 export const metadata = { title: "Privacy · Orbit" };
 
-const UPDATED = "23 December 2026";
+const UPDATED = "24 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -25,6 +25,7 @@ export default function PrivacyPage() {
           <li>If you use Google: the ID Google gives your account. Orbit never sees your Google password, emails or contacts.</li>
           <li>What you add: tasks, events, reminders, notes and habits.</li>
           <li>If you turn on notifications: the address your browser gives Orbit for sending them.</li>
+          <li>Your time zone, such as Asia/Kolkata, so notifications come at the right time.</li>
           <li>How many questions you asked the assistant each day, for the daily limit. This is deleted after about 3 days.</li>
         </ul>
         <p>To stop password guessing, Orbit also counts login and sign-up tries for up to an hour or so. Emails and internet addresses are scrambled in that count.</p>

@@ -15,7 +15,8 @@ import { habitsTag } from "@/lib/data/habits";
 import { notesTag } from "@/lib/data/notes";
 import { remindersTag } from "@/lib/data/reminders";
 import { tasksTag } from "@/lib/data/tasks";
-import { checkPassword, deleteUser, getAccount, renameUser, setPassword } from "@/lib/data/users";
+import { checkPassword, deleteUser, getAccount, renameUser, setPassword, setTimeZone } from "@/lib/data/users";
+import { isTimeZone } from "@/lib/utils/dates";
 
 const RECENT = 10 * 60; // seconds
 
@@ -33,6 +34,14 @@ export async function changeName(prevState, formData) {
   await renameUser(userId, parsed.data);
   updateTag(userTag(userId)); // the name in the sidebar changes too
   return { ok: true };
+}
+
+// Sent by the browser when its time zone isn't the one saved (SaveTimeZone.jsx).
+export async function saveTimeZone(timeZone) {
+  const userId = await currentUserId();
+  if (!isTimeZone(timeZone)) return;
+  await setTimeZone(userId, timeZone);
+  updateTag(userTag(userId));
 }
 
 // Changes the password, or adds the first one to an account that only uses Google.

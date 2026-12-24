@@ -16,12 +16,12 @@ async function findSessionUser() {
   const session = await getSession();
   if (!session) return null;
   await connectDB();
-  const user = await User.findById(session.userId).select("name email sessionsFrom").lean();
+  const user = await User.findById(session.userId).select("name email sessionsFrom timeZone").lean();
   if (!user || (user.sessionsFrom && session.iat * 1000 < user.sessionsFrom.getTime())) return null;
   return user;
 }
 
-// For pages and components: returns { id, name, email }, or sends you to /login.
+// For pages and components: returns { id, name, email, timeZone }, or sends you to /login.
 //
 // "use cache: private" remembers the answer for this browser only (never shared
 // between users), so moving between pages doesn't hit the database every time.
@@ -36,7 +36,7 @@ export async function getCurrentUser() {
   cacheTag(userTag(user._id.toString()));
 
   // Send only what the page needs, as plain text (no Mongoose objects).
-  return { id: user._id.toString(), name: user.name, email: user.email };
+  return { id: user._id.toString(), name: user.name, email: user.email, timeZone: user.timeZone ?? null };
 }
 
 // For API routes and server actions: returns the user id, or null if not logged in.

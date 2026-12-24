@@ -80,3 +80,23 @@ export function describeWhen(iso) {
   if (day === dayString(-1)) return `Yesterday, ${time}`;
   return `${date.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${time}`;
 }
+
+// --- For the server, which has to be told the user's time zone ---
+
+// The day ("2026-12-20") and time ("14:05") of an exact moment, in that time zone.
+export const dayIn = (moment, timeZone) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(moment));
+
+export const timeIn = (moment, timeZone) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(moment));
+
+// Is this a real time zone name, like "Asia/Kolkata"?
+export function isTimeZone(name) {
+  if (typeof name !== "string") return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -15,6 +15,7 @@ import { answer } from "@/lib/ai/assistant";
 import { AIError, NoServiceAnswered } from "@/lib/ai/errors";
 import { SUGGESTIONS } from "@/lib/ai/tools/suggest";
 import { requireUserId } from "@/lib/auth/dal";
+import { isTimeZone } from "@/lib/utils/dates";
 import { giveBackQuestion, takeQuestion } from "@/lib/data/assistant-usage";
 
 const status = z.enum(["new", "added", "dismissed"]);
@@ -86,13 +87,4 @@ export async function POST(request) {
   return new Response(stream, {
     headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
   });
-}
-
-function isTimeZone(name) {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: name });
-    return true;
-  } catch {
-    return false;
-  }
 }

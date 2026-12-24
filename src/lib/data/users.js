@@ -71,6 +71,11 @@ export async function renameUser(userId, name) {
   await User.updateOne({ _id: userId }, { $set: { name } });
 }
 
+export async function setTimeZone(userId, timeZone) {
+  await connectDB();
+  await User.updateOne({ _id: userId }, { $set: { timeZone } });
+}
+
 export async function checkPassword(userId, password) {
   await connectDB();
   const user = await User.findById(userId).select("+passwordHash").lean();

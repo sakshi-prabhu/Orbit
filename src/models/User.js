@@ -22,6 +22,10 @@ const userSchema = new mongoose.Schema(
     // Logins made before this moment no longer count. Set when the password changes,
     // so anyone else who was logged in is out. Missing = never happened.
     sessionsFrom: Date,
+    // Such as "Asia/Kolkata", saved by the browser. For notifications (src/lib/push/daily.js).
+    timeZone: { type: String, index: true },
+    // The last day ("YYYY-MM-DD") the morning message about due tasks was sent.
+    tasksNotifiedOn: String,
   },
   { timestamps: true }
 );
