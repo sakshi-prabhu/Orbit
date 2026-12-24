@@ -71,10 +71,12 @@ export async function pushToUser(userId, payload) {
     subs.map(async (sub) => {
       try {
         // TTL: if the device is off, the push service keeps trying for 1 hour.
+        // urgency: "high" asks for it to be delivered straight away. With the usual
+        // "normal", a locked phone that's saving battery may only get it once unlocked.
         await sendNotification(
           { endpoint: sub.endpoint, keys: sub.keys },
           JSON.stringify(payload),
-          { TTL: 60 * 60 }
+          { TTL: 60 * 60, urgency: "high" }
         );
         return true;
       } catch (err) {

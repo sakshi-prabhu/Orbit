@@ -10,6 +10,8 @@
 // laptop can differ. It's in the Cache storage because the service worker can't
 // read localStorage. public/sw.js reads the same place and has the same
 // defaults: change both together.
+import { isAppleTouch } from "./install";
+
 const SETTINGS_CACHE = "orbit-settings";
 const SETTINGS_KEY = "/reminder-alert.json";
 const DEFAULTS = { sound: "orbit", vibrate: true };
@@ -103,6 +105,13 @@ export function vibrate() {
   navigator.vibrate?.(VIBRATION);
 }
 
+// On a phone that's locked or showing another app, leave the sound to the phone's own
+// notification: a hidden page there may be put to sleep before it plays, and can't
+// vibrate. On a computer a page in the background can play as usual.
+function hiddenOnPhone() {
+  return document.hidden && (/Android/.test(navigator.userAgent) || isAppleTouch());
+}
+
 // Answers the service worker when a reminder arrives. Returns a function that stops it.
 export function listenForReminders() {
   if (!("serviceWorker" in navigator)) return () => {};
@@ -110,7 +119,7 @@ export function listenForReminders() {
   const unlock = () => wakeAudio().catch(() => {});
   const answer = async ({ data, ports }) => {
     if (data?.type === "can-you-play") {
-      ports[0].postMessage(await wakeAudio().catch(() => false));
+      ports[0].postMessage(!hiddenOnPhone() && (await wakeAudio().catch(() => false)));
     } else if (data?.type === "play") {
       playSound(data.sound);
       if (data.vibrate) vibrate();
