@@ -14,6 +14,16 @@ import { connectDB } from "@/lib/db/connect";
 import PushSubscription from "@/models/PushSubscription";
 import Reminder from "@/models/Reminder";
 
+// Who the push service can contact about our messages. Apple may refuse made-up
+// addresses (.local, localhost), so then the site's own address is used instead.
+function contact() {
+  const subject = process.env.VAPID_SUBJECT;
+  if (subject && !/\.local$|localhost/i.test(subject)) return subject;
+  const site = process.env.APP_URL;
+  if (site?.startsWith("https://")) return site;
+  return subject || "mailto:admin@orbit.local"; // on your own computer
+}
+
 let ready = false;
 function setup() {
   if (ready) return;
@@ -22,7 +32,7 @@ function setup() {
   if (!publicKey || !privateKey) {
     throw new Error("VAPID keys are missing. Add them to .env.local (see .env.example).");
   }
-  setVapidDetails(process.env.VAPID_SUBJECT || "mailto:admin@orbit.local", publicKey, privateKey);
+  setVapidDetails(contact(), publicKey, privateKey);
   ready = true;
 }
 

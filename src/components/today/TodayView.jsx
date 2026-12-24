@@ -14,6 +14,7 @@ import { Bell, CalendarDays, Check, CheckSquare, Flame } from "lucide-react";
 import Chat from "@/components/assistant/Chat";
 import { COLOR_STYLES } from "@/components/calendar/colors";
 import { describeTime } from "@/components/calendar/DayAgenda";
+import PushToggle from "@/components/reminders/PushToggle";
 import { changeHabit } from "@/app/actions/habits";
 import { setTaskDone } from "@/app/actions/tasks";
 import { useIsBrowser } from "@/hooks/useIsBrowser";
@@ -82,6 +83,9 @@ function Today({ name, data }) {
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
         <Chat name={name} today={shown} />
       </section>
+
+      {/* A reminder is waiting, but this device can't be notified: say so. */}
+      {shown.reminders.length > 0 && <PushToggle onlyWhenOff />}
 
       {error && <p role="alert" className="px-1 text-sm text-red-600">{error}</p>}
 

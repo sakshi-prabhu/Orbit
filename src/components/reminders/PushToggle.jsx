@@ -1,7 +1,7 @@
 "use client";
 // The "Notifications on this device" card, on the Reminders and Settings pages.
-// Reminders passes onlyWhenOff: there it only asks you to turn notifications on, and
-// goes away once they are. The sound, Test and Turn off are always in Settings.
+// Reminders and Today pass onlyWhenOff: there it only warns that reminders can't reach
+// this device, and goes away once notifications are on. The sound, Test and Turn off are always in Settings.
 //
 // Turning notifications on takes four steps, all in the browser except the last:
 //   1. register the service worker (public/sw.js), the script that shows notifications;
@@ -9,14 +9,16 @@
 //   3. subscribe at the browser's push service, which hands back an "address";
 //   4. send that address to our server, which stores it (savePushSubscription).
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { BellOff, BellRing, Send } from "lucide-react";
 import AlertSettings from "./AlertSettings";
 import { removePushSubscription, savePushSubscription, sendTestPush } from "@/app/actions/reminders";
+import { isAppleTouch, runsAsApp } from "@/lib/utils/install";
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
 export default function PushToggle({ onlyWhenOff = false }) {
-  // "checking" | "unsupported" | "blocked" | "off" | "on"
+  // "checking" | "install" | "unsupported" | "blocked" | "off" | "on"
   const [status, setStatus] = useState("checking");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -24,6 +26,11 @@ export default function PushToggle({ onlyWhenOff = false }) {
   // On load: is this browser able to do push, and is it already subscribed?
   useEffect(() => {
     (async () => {
+      // iPhones and iPads only allow notifications once Orbit is on the Home Screen.
+      if (isAppleTouch() && !runsAsApp()) {
+        setStatus("install");
+        return;
+      }
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !PUBLIC_KEY) {
         setStatus("unsupported");
         return;
@@ -88,7 +95,11 @@ export default function PushToggle({ onlyWhenOff = false }) {
   if (onlyWhenOff && (status === "on" || status === "checking")) return null;
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <section
+      className={`flex flex-col gap-3 rounded-xl border p-4 ${
+        onlyWhenOff ? "border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10" : "border-zinc-200 dark:border-zinc-800"
+      }`}
+    >
       <div className="flex items-center gap-3">
         {status === "on" ? (
           <BellRing size={20} className="shrink-0 text-indigo-600" />
@@ -96,11 +107,16 @@ export default function PushToggle({ onlyWhenOff = false }) {
           <BellOff size={20} className="shrink-0 text-zinc-400" />
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">Notifications on this device</p>
-          <p className="text-xs text-zinc-500">{STATUS_TEXT[status]}</p>
+          <p className="text-sm font-medium">{onlyWhenOff ? "Reminders can't reach this device yet" : "Notifications on this device"}</p>
+          <p className={`text-xs ${onlyWhenOff ? "text-zinc-700 dark:text-zinc-300" : "text-zinc-500"}`}>{STATUS_TEXT[status]}</p>
         </div>
+        {status === "install" && onlyWhenOff && (
+          <Link href="/settings#install" className="shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">
+            Show me how
+          </Link>
+        )}
         {status === "off" && (
-          <button onClick={turnOn} disabled={busy} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60">
+          <button onClick={turnOn} disabled={busy} className="shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60">
             Turn on
           </button>
         )}
@@ -123,6 +139,7 @@ export default function PushToggle({ onlyWhenOff = false }) {
 
 const STATUS_TEXT = {
   checking: "Checking…",
+  install: "On an iPhone or iPad, first add Orbit to your Home Screen. Then open it from there and turn notifications on.",
   unsupported: "This browser can't receive push notifications.",
   blocked: "Blocked. Allow notifications for this site in your browser's settings, then reload.",
   off: "Off. Turn on to get reminders even when Orbit isn't open.",
