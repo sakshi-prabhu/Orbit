@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth/dal";
 import { listEvents } from "@/lib/data/events";
 import { listTasks } from "@/lib/data/tasks";
 import { dayString, isMonth, monthGridDays } from "@/lib/utils/dates";
+import PushToggle from "@/components/reminders/PushToggle";
 import CalendarView, { CalendarSkeleton } from "@/components/calendar/CalendarView";
 
 export const metadata = { title: "Calendar · Orbit" };
@@ -16,6 +17,8 @@ export default function CalendarPage({ searchParams }) {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <h1 className="text-2xl font-semibold">Calendar</h1>
+      {/* Events notify you when they start: warn if this device can't be reached. */}
+      <PushToggle onlyWhenOff />
       <Suspense fallback={<CalendarSkeleton />}>
         <CalendarLoader searchParams={searchParams} />
       </Suspense>

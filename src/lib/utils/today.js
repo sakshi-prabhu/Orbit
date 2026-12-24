@@ -18,7 +18,8 @@ export function pickToday({ tasks, events, reminders, habits }, today) {
       })
       .sort((a, b) => (a.allDay !== b.allDay ? (a.allDay ? -1 : 1) : a.start < b.start ? -1 : 1)),
     // Still to come today. (Ones due earlier today have been sent already.)
-    reminders: reminders.filter((r) => localDayOf(new Date(r.remindAt)) === today),
+    // Not the calendar's own notifications: those events are listed above.
+    reminders: reminders.filter((r) => !r.eventId && localDayOf(new Date(r.remindAt)) === today),
     habits: habits.map((h) => ({ ...h, doneToday: h.completions.includes(today) })),
   };
 }

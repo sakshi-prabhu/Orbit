@@ -36,6 +36,7 @@ function toPlain(doc) {
     allDay: doc.allDay,
     color: EVENT_COLORS.includes(doc.color) ? doc.color : "blue",
     remindBefore: doc.remindBefore ?? null,
+    remindAt: doc.remindAt ? doc.remindAt.toISOString() : null,
   };
 }
 
@@ -76,13 +77,17 @@ const EventSchema = z
     start: z.string(),
     end: z.string(),
     color: z.enum(EVENT_COLORS).optional().default("blue"),
-    // null = no reminder. Must be one of the choices the form offers.
+    // Minutes before the start; must be one of the choices the form offers.
+    // null = no notification. Left out = notify when it starts.
     remindBefore: z
       .number()
       .refine((n) => REMIND_MINUTES.includes(n), { error: "Pick a reminder from the list." })
       .nullable()
       .optional()
-      .default(null),
+      .default(0),
+    // All-day events: when to notify, 9 am on the first day as an ISO timestamp.
+    // Left out or null = no notification.
+    remindAt: z.string().nullable().optional().default(null),
   })
   // Turn the start/end text into real Dates, checking them on the way.
   .transform((v, ctx) => {
@@ -102,8 +107,19 @@ const EventSchema = z
       ctx.addIssue({ code: "custom", path: ["end"], message: "The event can't end before it starts." });
       return z.NEVER;
     }
-    // All-day events can't have a reminder (no start time to count back from).
-    return { ...v, start, end, remindBefore: v.allDay ? null : v.remindBefore };
+    // Timed events count back from their start, so they don't need remindAt.
+    if (!v.allDay) return { ...v, start, end, remindAt: null };
+    if (v.remindBefore === null || v.remindAt === null) return { ...v, start, end, remindBefore: null, remindAt: null };
+
+    // Somewhere on earth it's the event's first day from 14 hours before midnight UTC
+    // until 12 hours after that UTC day ends. Anything outside isn't on that day.
+    const remindAt = new Date(v.remindAt);
+    const hoursIn = (remindAt - start) / 3_600_000;
+    if (!(hoursIn >= -14 && hoursIn <= 36)) {
+      ctx.addIssue({ code: "custom", path: ["remindAt"], message: "The notification must be on the event's first day." });
+      return z.NEVER;
+    }
+    return { ...v, start, end, remindBefore: 0, remindAt };
   });
 
 function parse(input) {
@@ -147,11 +163,12 @@ export async function updateEvent(userId, eventId, input) {
 }
 
 // For the assistant: rename an event or move it, keeping everything else.
-//   changes: { title?, start?, allDay? }. start is "YYYY-MM-DD" for an all-day
-//   event, or an exact ISO time for a timed one.
+//   changes: { title?, start?, allDay?, remindAt? }. start is "YYYY-MM-DD" for an
+//   all-day event (with remindAt = 9 am that day), or an exact ISO time for a timed one.
+// The notification moves along; an event without one doesn't get one.
 // A moved event keeps its length; one that changes from all-day to timed lasts an hour.
 // Returns { event }, { errors } or { notFound: true }.
-export async function moveEvent(userId, eventId, { title, start, allDay } = {}) {
+export async function moveEvent(userId, eventId, { title, start, allDay, remindAt } = {}) {
   if (!mongoose.isValidObjectId(eventId)) return { notFound: true };
   await connectDB();
   const doc = await Event.findOne({ _id: eventId, userId }).lean();
@@ -167,7 +184,7 @@ export async function moveEvent(userId, eventId, { title, start, allDay } = {}) 
     if (nowAllDay) {
       // Keep the number of days (a 3-day holiday stays 3 days).
       const days = old.allDay ? Math.round((Date.parse(old.end) - Date.parse(old.start)) / 86_400_000) : 0;
-      Object.assign(input, { allDay: true, start, end: addDays(start, days), remindBefore: null });
+      Object.assign(input, { allDay: true, start, end: addDays(start, days), remindAt: remindAt ?? null });
     } else {
       const length = old.allDay ? 60 * 60 * 1000 : Date.parse(old.end) - Date.parse(old.start);
       Object.assign(input, { allDay: false, start, end: new Date(Date.parse(start) + length).toISOString() });

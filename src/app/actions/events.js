@@ -22,7 +22,7 @@ async function currentUserId() {
 }
 
 // Called from the event form with a plain object:
-//   saveEvent({ id?, title, description, allDay, start, end, color, remindBefore })
+//   saveEvent({ id?, title, description, allDay, start, end, color, remindBefore, remindAt })
 // With an id it changes that event; without one it makes a new event.
 export async function saveEvent(input) {
   const userId = await currentUserId();
@@ -35,7 +35,7 @@ export async function saveEvent(input) {
   return { ok: true };
 }
 
-// From the assistant's cards: changeEvent(id, { title?, start?, allDay? }), see moveEvent.
+// From the assistant's cards: changeEvent(id, { title?, start?, allDay?, remindAt? }), see moveEvent.
 export async function changeEvent(eventId, changes) {
   const userId = await currentUserId();
   const result = await moveEvent(userId, eventId, changes ?? {});

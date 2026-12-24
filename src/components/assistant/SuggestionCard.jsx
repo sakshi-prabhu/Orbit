@@ -10,7 +10,7 @@ import { addHabit, changeHabit, removeHabit } from "@/app/actions/habits";
 import { addToNote, removeNote, saveNote } from "@/app/actions/notes";
 import { addReminder, editReminder, removeReminder } from "@/app/actions/reminders";
 import { addTask, editTask, removeTask, setTaskDone } from "@/app/actions/tasks";
-import { dayString } from "@/lib/utils/dates";
+import { dayString, morningOf } from "@/lib/utils/dates";
 
 // The browser turns a local day and time into an exact moment (it knows the time zone).
 const moment = (day, time) => new Date(`${day}T${time}`);
@@ -40,7 +40,7 @@ const KINDS = {
     save: (s) =>
       s.startTime
         ? saveEvent({ title: s.title, start: moment(s.day, s.startTime).toISOString(), end: eventEnd(s).toISOString() })
-        : saveEvent({ title: s.title, allDay: true, start: s.day, end: s.day }),
+        : saveEvent({ title: s.title, allDay: true, start: s.day, end: s.day, remindAt: morningOf(s.day) }),
   },
   reminder: {
     label: "Reminder",
@@ -152,7 +152,7 @@ async function saveEdit(s) {
   }
   if (s.what === "event") {
     if (s.title) changes.title = s.title;
-    if (moved(s)) Object.assign(changes, s.time ? { start: moment(s.day, s.time).toISOString(), allDay: false } : { start: s.day, allDay: true });
+    if (moved(s)) Object.assign(changes, s.time ? { start: moment(s.day, s.time).toISOString(), allDay: false } : { start: s.day, allDay: true, remindAt: morningOf(s.day) });
     return isEmpty(changes) ?? changeEvent(s.id, changes);
   }
   if (s.what === "reminder") {

@@ -88,7 +88,7 @@ export async function pushToUser(userId, payload, topic) {
         // "normal", a locked phone that's saving battery may only get it once unlocked.
         await sendNotification(
           { endpoint: sub.endpoint, keys: sub.keys },
-          JSON.stringify(payload),
+          JSON.stringify({ ...payload, sentAt: Date.now() }), // sentAt: see logPush in public/sw.js
           { TTL: 60 * 60, urgency: "high", ...(topic && { topic }) }
         );
         return true;
@@ -156,7 +156,7 @@ export async function sendDueReminders() {
     await pushToUser(
       claimed.userId,
       {
-        title: "Orbit reminder",
+        title: claimed.eventId ? "Orbit calendar" : "Orbit reminder",
         body: claimed.message,
         url: claimed.eventId ? "/calendar" : "/reminders",
         tag: id,

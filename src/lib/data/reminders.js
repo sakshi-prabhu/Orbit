@@ -136,14 +136,14 @@ export async function setEventReminder(userId, event) {
   await connectDB();
   await Reminder.deleteMany({ userId, eventId: event._id, sent: false });
 
-  if (event.allDay || event.remindBefore == null) return;
-  const remindAt = new Date(event.start.getTime() - event.remindBefore * 60_000);
-  if (remindAt <= new Date()) return; // too late to remind about this one
+  if (event.remindBefore == null) return;
+  const remindAt = event.allDay ? event.remindAt : new Date(event.start.getTime() - event.remindBefore * 60_000);
+  if (!remindAt || remindAt <= new Date()) return; // too late to remind about this one
 
   await Reminder.create({
     userId,
     eventId: event._id,
-    message: `${event.title} ${describeLead(event.remindBefore)}`,
+    message: `${event.title} ${event.allDay ? "is today" : describeLead(event.remindBefore)}`,
     remindAt,
   });
 }

@@ -37,7 +37,7 @@ export default function DayAgenda({ day, items, onAddEvent, onOpenEvent }) {
                   <span className="block truncate text-sm font-medium">{event.title}</span>
                   <span className="flex items-center gap-1 text-xs text-zinc-500">
                     {describeTime(event, day)}
-                    {event.remindBefore != null && <Bell size={12} aria-label="Has a reminder" />}
+                    {event.remindBefore != null && <Bell size={12} aria-label="Has a notification" />}
                   </span>
                 </span>
               </button>

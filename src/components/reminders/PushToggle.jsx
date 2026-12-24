@@ -1,6 +1,6 @@
 "use client";
-// The "Notifications on this device" card, on the Reminders and Settings pages.
-// Reminders and Today pass onlyWhenOff: there it only warns that reminders can't reach
+// The "Notifications on this device" card, on the Reminders, Calendar, Today and Settings pages.
+// All but Settings pass onlyWhenOff: there it only warns that reminders can't reach
 // this device, and goes away once notifications are on. The sound, Test and Turn off are always in Settings.
 //
 // Turning notifications on takes four steps, all in the browser except the last:
@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BellOff, BellRing, Send } from "lucide-react";
 import AlertSettings from "./AlertSettings";
+import PushLog from "./PushLog";
 import { removePushSubscription, savePushSubscription, sendTestPush } from "@/app/actions/reminders";
 import { isAppleTouch, runsAsApp } from "@/lib/utils/install";
 
@@ -107,7 +108,7 @@ export default function PushToggle({ onlyWhenOff = false }) {
           <BellOff size={20} className="shrink-0 text-zinc-400" />
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{onlyWhenOff ? "Reminders can't reach this device yet" : "Notifications on this device"}</p>
+          <p className="text-sm font-medium">{onlyWhenOff ? "Notifications can't reach this device yet" : "Notifications on this device"}</p>
           <p className={`text-xs ${onlyWhenOff ? "text-zinc-700 dark:text-zinc-300" : "text-zinc-500"}`}>{STATUS_TEXT[status]}</p>
         </div>
         {status === "install" && onlyWhenOff && (
@@ -133,6 +134,7 @@ export default function PushToggle({ onlyWhenOff = false }) {
       </div>
       {note && <p className="text-xs text-zinc-500">{note}</p>}
       {status === "on" && <AlertSettings />}
+      {status === "on" && <PushLog />}
     </section>
   );
 }
@@ -142,8 +144,8 @@ const STATUS_TEXT = {
   install: "On an iPhone or iPad, first add Orbit to your Home Screen. Then open it from there and turn notifications on.",
   unsupported: "This browser can't receive push notifications.",
   blocked: "Blocked. Allow notifications for this site in your browser's settings, then reload.",
-  off: "Off. Turn on to get reminders even when Orbit isn't open.",
-  on: "On. Reminders will pop up here, even when Orbit is closed.",
+  off: "Off. Turn on to hear about reminders and calendar events even when Orbit isn't open.",
+  on: "On. Reminders and calendar events will pop up here, even when Orbit is closed.",
 };
 
 // The public key is written in "URL-safe base64" text; the Push API wants raw bytes.

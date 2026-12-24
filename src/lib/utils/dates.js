@@ -18,6 +18,10 @@ export function localDayOf(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+// 9 am on a day, in the local time zone, as an exact ISO time: when all-day
+// events notify. Only call it in the browser, which knows the user's time zone.
+export const morningOf = (day) => new Date(`${day}T09:00`).toISOString();
+
 // "2026-12-30" + 3 days -> "2027-01-02".
 // The maths is done in UTC, which has no daylight-saving jumps, so it's exact.
 export function addDays(day, n) {

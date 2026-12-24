@@ -1,6 +1,6 @@
 // /api/events: events as JSON, for anything that isn't the Calendar page.
 //   GET  /api/events?from=2026-12-01&to=2026-12-31   -> { events: [...] }
-//   POST /api/events   body { title, start, end, allDay?, description?, color?, remindBefore? } -> 201 { event }
+//   POST /api/events   body { title, start, end, allDay?, description?, color?, remindBefore?, remindAt? } -> 201 { event }
 // (See src/lib/data/events.js for how start and end are written.)
 import { revalidateTag } from "next/cache";
 import { remindersTag } from "@/lib/data/reminders";
