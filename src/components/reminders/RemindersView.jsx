@@ -34,7 +34,7 @@ function Reminders({ reminders }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <PushToggle />
+      <PushToggle onlyWhenOff />
       <AddReminderForm />
 
       <section className="flex flex-col gap-2">

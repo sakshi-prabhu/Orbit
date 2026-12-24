@@ -6,7 +6,7 @@ import { Play } from "lucide-react";
 import { loadAlert, playSound, saveAlert, SOUNDS, vibrate } from "@/lib/utils/reminder-alert";
 
 export default function AlertSettings() {
-  const selectId = useId(); // this card is on two pages, Reminders and Settings
+  const selectId = useId();
   const [alert, setAlert] = useState(null);
   const [error, setError] = useState(false);
 

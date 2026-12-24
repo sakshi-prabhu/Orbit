@@ -1,5 +1,7 @@
 "use client";
 // The "Notifications on this device" card, on the Reminders and Settings pages.
+// Reminders passes onlyWhenOff: there it only asks you to turn notifications on, and
+// goes away once they are. The sound, Test and Turn off are always in Settings.
 //
 // Turning notifications on takes four steps, all in the browser except the last:
 //   1. register the service worker (public/sw.js), the script that shows notifications;
@@ -13,7 +15,7 @@ import { removePushSubscription, savePushSubscription, sendTestPush } from "@/ap
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
-export default function PushToggle() {
+export default function PushToggle({ onlyWhenOff = false }) {
   // "checking" | "unsupported" | "blocked" | "off" | "on"
   const [status, setStatus] = useState("checking");
   const [busy, setBusy] = useState(false);
@@ -81,6 +83,9 @@ export default function PushToggle() {
     setNote(delivered ? "Test sent. It should pop up in a moment." : "No device got it. Try turning notifications off and on.");
     setBusy(false);
   }
+
+  // Also hidden while checking, so it doesn't flash up when notifications are already on.
+  if (onlyWhenOff && (status === "on" || status === "checking")) return null;
 
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
