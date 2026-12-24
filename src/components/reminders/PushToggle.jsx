@@ -1,5 +1,5 @@
 "use client";
-// The "Notifications on this device" card, on the Reminders, Calendar, Today and Settings pages.
+// The "Notifications on this device" card, on the Reminders, Calendar, Habits, Tasks, Today and Settings pages.
 // All but Settings pass onlyWhenOff: there it only warns that reminders can't reach
 // this device, and goes away once notifications are on. The sound, Test and Turn off are always in Settings.
 //
@@ -144,8 +144,8 @@ const STATUS_TEXT = {
   install: "On an iPhone or iPad, first add Orbit to your Home Screen. Then open it from there and turn notifications on.",
   unsupported: "This browser can't receive push notifications.",
   blocked: "Blocked. Allow notifications for this site in your browser's settings, then reload.",
-  off: "Off. Turn on to hear about reminders and calendar events even when Orbit isn't open.",
-  on: "On. Reminders and calendar events will pop up here, even when Orbit is closed.",
+  off: "Off. Turn on to hear about reminders, events, habits and tasks even when Orbit isn't open.",
+  on: "On. Reminders, events, habits and tasks will pop up here, even when Orbit is closed.",
 };
 
 // The public key is written in "URL-safe base64" text; the Push API wants raw bytes.

@@ -10,6 +10,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { connectDB } from "@/lib/db/connect";
 import Habit from "@/models/Habit";
 import { dayString } from "@/lib/utils/dates";
+import { remindTime, restartNotification } from "./remind-time";
 
 export const habitsTag = (userId) => `habits:${userId}`;
 
@@ -19,6 +20,7 @@ function toPlain(doc) {
     name: doc.name,
     completions: [...doc.completions].sort(),
     archived: doc.archived,
+    remindTime: doc.remindTime ?? null,
   };
 }
 
@@ -47,11 +49,11 @@ const day = z.iso
   .date({ error: "Use a YYYY-MM-DD date." })
   .refine((d) => d >= dayString(-1) && d <= dayString(1), { error: "You can only tick today." });
 
-const NewHabitSchema = z.object({ name });
+const NewHabitSchema = z.object({ name, remindTime: remindTime.optional() });
 
 // `day` and `done` go together: { day: "2026-12-20", done: true } ticks that day.
 const HabitChangesSchema = z
-  .object({ name, archived: z.boolean(), day, done: z.boolean() })
+  .object({ name, remindTime, archived: z.boolean(), day, done: z.boolean() })
   .partial()
   .refine((c) => (c.day === undefined) === (c.done === undefined), {
     error: "Send day and done together.",
@@ -68,19 +70,23 @@ export async function createHabit(userId, input) {
   if (!parsed.success) return invalid(parsed.error);
 
   await connectDB();
-  const doc = await Habit.create({ ...parsed.data, userId });
+  const { name, remindTime: time } = parsed.data;
+  const doc = await Habit.create({ name, userId, ...(time && { remindTime: time }) });
+  if (time) await restartNotification(Habit, doc);
   return { habit: toPlain(doc) };
 }
 
-// `changes` may hold name, archived, and day + done together.
+// `changes` may hold name, remindTime (null or "" = no notification), archived, and day + done together.
 // Returns { habit }, { errors }, or { notFound: true } if it isn't this user's habit.
 export async function updateHabit(userId, habitId, changes) {
   if (!mongoose.isValidObjectId(habitId)) return { notFound: true };
   const parsed = HabitChangesSchema.safeParse(changes);
   if (!parsed.success) return invalid(parsed.error);
 
-  const { day, done, ...fields } = parsed.data;
+  const { day, done, remindTime: time, ...fields } = parsed.data;
   const update = { $set: fields };
+  if (time) update.$set.remindTime = time;
+  if (time === null) update.$unset = { remindTime: 1 };
   // $addToSet adds the day only if it isn't there yet; $pull takes it out.
   // MongoDB changes just that one day, so two quick ticks can't overwrite each other.
   if (done === true) update.$addToSet = { completions: day };
@@ -92,6 +98,7 @@ export async function updateHabit(userId, habitId, changes) {
     returnDocument: "after",
     runValidators: true,
   }).lean();
+  if (doc && time) await restartNotification(Habit, doc);
   return doc ? { habit: toPlain(doc) } : { notFound: true };
 }
 

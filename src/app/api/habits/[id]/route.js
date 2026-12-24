@@ -1,5 +1,5 @@
 // /api/habits/<id>: change or delete one habit.
-//   PATCH  /api/habits/<id>   body: any of { name, archived }, or { day, done } to tick a day -> { habit }
+//   PATCH  /api/habits/<id>   body: any of { name, remindTime, archived }, or { day, done } to tick a day -> { habit }
 //   DELETE /api/habits/<id>   -> 204 (no body)
 import { revalidateTag } from "next/cache";
 import { requireUserId } from "@/lib/auth/dal";

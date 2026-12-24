@@ -7,6 +7,7 @@
 import { useOptimistic, useState, startTransition } from "react";
 import AddTaskForm from "./AddTaskForm";
 import TaskItem from "./TaskItem";
+import PushToggle from "@/components/reminders/PushToggle";
 import { editTask, removeTask, setTaskDone } from "@/app/actions/tasks";
 
 const FILTERS = [
@@ -47,6 +48,7 @@ export default function TaskBoard({ tasks }) {
   return (
     <div className="flex flex-col gap-4">
       <AddTaskForm />
+      {shownTasks.some((t) => !t.done && t.dueDate) && <PushToggle onlyWhenOff />}
 
       <div className="flex gap-1 rounded-lg bg-zinc-100 p-1 text-sm dark:bg-zinc-900">
         {FILTERS.map((f) => (

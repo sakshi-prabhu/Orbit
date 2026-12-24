@@ -8,6 +8,7 @@ import { unstable_rethrow } from "next/navigation";
 import { ArchiveRestore, Trash2 } from "lucide-react";
 import AddHabitForm from "./AddHabitForm";
 import HabitRow from "./HabitRow";
+import PushToggle from "@/components/reminders/PushToggle";
 import { changeHabit, removeHabit } from "@/app/actions/habits";
 import { useIsBrowser } from "@/hooks/useIsBrowser";
 import { dayString } from "@/lib/utils/dates";
@@ -63,6 +64,7 @@ function Habits({ habits }) {
   return (
     <div className="flex flex-col gap-4">
       <AddHabitForm />
+      {active.some((h) => h.remindTime) && <PushToggle onlyWhenOff />}
       {error && <p role="alert" className="px-2 text-sm text-red-600">{error}</p>}
 
       {active.length === 0 ? (

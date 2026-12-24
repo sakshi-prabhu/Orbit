@@ -1,7 +1,7 @@
 // /api/habits: habits as JSON, for anything that isn't the Habits page
 // (the assistant later, scripts, or testing with curl).
 //   GET  /api/habits   -> { habits: [...] }
-//   POST /api/habits   body { name } -> 201 { habit }
+//   POST /api/habits   body { name, remindTime? } -> 201 { habit }
 import { revalidateTag } from "next/cache";
 import { requireUserId } from "@/lib/auth/dal";
 import { createHabit, habitsTag, listHabits } from "@/lib/data/habits";

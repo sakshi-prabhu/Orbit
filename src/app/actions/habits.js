@@ -17,7 +17,7 @@ async function currentUserId() {
 // Used by the "add habit" form (through useActionState, hence prevState).
 export async function addHabit(prevState, formData) {
   const userId = await currentUserId();
-  const result = await createHabit(userId, { name: formData.get("name") });
+  const result = await createHabit(userId, { name: formData.get("name"), remindTime: formData.get("remindTime") ?? undefined });
   if (result.errors) return { errors: result.errors };
 
   updateTag(habitsTag(userId));
@@ -26,7 +26,7 @@ export async function addHabit(prevState, formData) {
 
 // changeHabit(id, changes): changes is one of
 //   { day, done }   tick or untick a day
-//   { name }        rename
+//   { name, remindTime }   rename, change the notification time ("" = none), or both
 //   { archived }    archive or bring back
 export async function changeHabit(habitId, changes) {
   const userId = await currentUserId();

@@ -2,6 +2,7 @@
 // The "add a habit" bar. After a submit React clears the form by itself.
 import { useActionState } from "react";
 import { Plus } from "lucide-react";
+import RemindTimeField from "@/components/RemindTimeField";
 import { addHabit } from "@/app/actions/habits";
 
 export default function AddHabitForm() {
@@ -9,15 +10,16 @@ export default function AddHabitForm() {
 
   return (
     <form action={action} className="flex flex-col gap-1">
-      <div className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-white p-2 focus-within:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white p-2 focus-within:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-950">
         <input
           name="name"
           placeholder="Add a daily habit…"
           aria-label="Habit name"
           required
           maxLength={100}
-          className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm outline-none"
+          className="min-w-40 flex-1 bg-transparent px-2 py-1.5 text-sm outline-none"
         />
+        <RemindTimeField />
         <button
           type="submit"
           disabled={pending}

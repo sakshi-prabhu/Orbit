@@ -16,6 +16,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { connectDB } from "@/lib/db/connect";
 import Task from "@/models/Task";
 import { dayString } from "@/lib/utils/dates";
+import { remindTime, restartNotification } from "./remind-time";
 
 export const tasksTag = (userId) => `tasks:${userId}`;
 
@@ -28,6 +29,7 @@ function toPlain(doc) {
     done: doc.done,
     priority: doc.priority,
     dueDate: doc.dueDate ?? null,
+    remindTime: doc.remindTime ?? null,
     createdAt: doc.createdAt.toISOString(),
     completedAt: doc.completedAt ? doc.completedAt.toISOString() : null,
   };
@@ -81,6 +83,7 @@ const NewTaskSchema = z.object({
   notes: z.string().max(5000).optional(),
   priority: z.enum(["low", "medium", "high"]).optional(),
   dueDate: dueDate.optional(),
+  remindTime: remindTime.optional(), // only with a due day
 });
 
 // For edits every field is optional, but `done` may also change.
@@ -92,14 +95,19 @@ function invalid(error) {
   return { errors: z.flattenError(error).fieldErrors };
 }
 
+const NEEDS_DAY = { errors: { remindTime: ["Pick a due date too, so Orbit knows which day to notify you."] } };
+
 // --- Writing ---------------------------------------------------------------
 
 export async function createTask(userId, input) {
   const parsed = NewTaskSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
+  const { remindTime: time, ...fields } = parsed.data;
+  if (time && !fields.dueDate) return NEEDS_DAY;
 
   await connectDB();
-  const doc = await Task.create({ ...parsed.data, userId });
+  const doc = await Task.create({ ...fields, userId, ...(time && { remindTime: time }) });
+  if (time) await restartNotification(Task, doc);
   return { task: toPlain(doc) };
 }
 
@@ -110,10 +118,14 @@ export async function updateTask(userId, taskId, changes) {
   if (!parsed.success) return invalid(parsed.error);
 
   // A null due day means "remove it", which MongoDB does with $unset.
-  const { dueDate, ...rest } = parsed.data;
+  // Without a due day there is no day to notify on, so the time goes too.
+  const { dueDate, remindTime: time, ...rest } = parsed.data;
+  if (time && dueDate === null) return NEEDS_DAY;
   const update = { $set: rest, $unset: {} };
   if (dueDate === null) update.$unset.dueDate = 1;
   else if (dueDate !== undefined) update.$set.dueDate = dueDate;
+  if (time) update.$set.remindTime = time;
+  if (time === null || dueDate === null) update.$unset.remindTime = 1;
 
   // Ticking a task starts its 15-day countdown (see completedAt in the Task model);
   // unticking it stops the countdown, so it's kept again until deleted.
@@ -122,11 +134,14 @@ export async function updateTask(userId, taskId, changes) {
   if (Object.keys(update.$unset).length === 0) delete update.$unset;
 
   await connectDB();
+  // A time on its own only makes sense if the task already has a due day.
+  if (time && !dueDate && (await Task.exists({ _id: taskId, userId, dueDate: null }))) return NEEDS_DAY;
   // Matching on BOTH _id and userId: someone else's task id simply isn't found.
   const doc = await Task.findOneAndUpdate({ _id: taskId, userId }, update, {
     new: true,
     runValidators: true,
   }).lean();
+  if (doc?.remindTime && (time || dueDate)) await restartNotification(Task, doc);
   return doc ? { task: toPlain(doc) } : { notFound: true };
 }
 

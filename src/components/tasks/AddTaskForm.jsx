@@ -3,6 +3,7 @@
 // After a successful submit React clears the form by itself.
 import { useActionState } from "react";
 import { Plus } from "lucide-react";
+import RemindTimeField from "@/components/RemindTimeField";
 import { addTask } from "@/app/actions/tasks";
 import { dayString } from "@/lib/utils/dates";
 
@@ -41,6 +42,7 @@ export default function AddTaskForm() {
           onPointerDown={(e) => (e.target.min = dayString())}
           className="rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700"
         />
+        <RemindTimeField />
         <button
           type="submit"
           disabled={pending}

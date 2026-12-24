@@ -1,7 +1,7 @@
 // /api/tasks: tasks as JSON, for anything that isn't the Tasks page
 // (the assistant later, scripts, or testing with curl).
 //   GET  /api/tasks   -> { tasks: [...] }
-//   POST /api/tasks   body { title, priority?, dueDate?, notes? } -> 201 { task }
+//   POST /api/tasks   body { title, priority?, dueDate?, remindTime?, notes? } -> 201 { task }
 import { revalidateTag } from "next/cache";
 import { requireUserId } from "@/lib/auth/dal";
 import { createTask, listTasks, tasksTag } from "@/lib/data/tasks";

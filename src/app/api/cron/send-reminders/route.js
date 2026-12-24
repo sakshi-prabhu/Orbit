@@ -1,4 +1,5 @@
-// /api/cron/send-reminders: sends every reminder that is due.
+// /api/cron/send-reminders: sends every reminder that is due, and the
+// notifications for habits and tasks.
 //
 // Something has to call this every minute:
 //   - while Orbit runs on your computer: the timer in src/instrumentation.js;
@@ -10,6 +11,7 @@
 // Without that, anyone on the internet could make it run.
 import { revalidateTag } from "next/cache";
 import { remindersTag } from "@/lib/data/reminders";
+import { sendDailyNotifications } from "@/lib/push/daily";
 import { sendDueReminders } from "@/lib/push/send";
 
 export async function GET(request) {
@@ -22,5 +24,6 @@ export async function GET(request) {
   // Those users' Reminders pages now show the reminder under "Sent".
   for (const userId of userIds) revalidateTag(remindersTag(userId), { expire: 0 });
 
-  return Response.json({ sent });
+  const daily = await sendDailyNotifications();
+  return Response.json({ sent, daily });
 }

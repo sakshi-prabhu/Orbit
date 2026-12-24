@@ -3,6 +3,7 @@
 // delete buttons. Pressing edit turns the row into a small form (EditTaskForm).
 import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
+import RemindTimeField from "@/components/RemindTimeField";
 import { dayString } from "@/lib/utils/dates";
 
 const PRIORITY_STYLES = {
@@ -33,7 +34,7 @@ export default function TaskItem({ task, onToggle, onEdit, onDelete }) {
       <div className="min-w-0 flex-1">
         <p className={`truncate text-sm ${task.done ? "text-zinc-400 line-through" : ""}`}>{task.title}</p>
         {due && !task.done && (
-          <p className={`text-xs ${due.overdue ? "text-red-600" : "text-zinc-500"}`}>{due.label}</p>
+          <p className={`text-xs ${due.overdue ? "text-red-600" : "text-zinc-500"}`}>{due.label}{task.remindTime && `, ${task.remindTime}`}</p>
         )}
         {task.done && task.completedAt && (
           <p className="text-xs text-zinc-400">{describeRemoval(task.completedAt)}</p>
@@ -77,6 +78,10 @@ function EditTaskForm({ task, onSave, onClose }) {
     if (form.get("priority") !== task.priority) changes.priority = form.get("priority");
     const dueDate = form.get("dueDate"); // "" = no due day
     if ((dueDate || null) !== task.dueDate) changes.dueDate = dueDate;
+    const remindTime = form.get("remindTime") || null;
+    if (remindTime !== task.remindTime) changes.remindTime = remindTime;
+    // Removing the due day removes its notification time too.
+    if (changes.dueDate === "" && remindTime === task.remindTime) changes.remindTime = null;
     if (Object.keys(changes).length === 0) return onClose();
 
     setPending(true);
@@ -118,6 +123,7 @@ function EditTaskForm({ task, onSave, onClose }) {
             onPointerDown={(e) => (e.target.min = earliest(dayString()))}
             className={FIELD}
           />
+          <RemindTimeField defaultValue={task.remindTime} />
           <button
             type="submit"
             disabled={pending}

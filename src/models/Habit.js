@@ -13,6 +13,10 @@ const habitSchema = new mongoose.Schema(
     // "2026-12-10" means the same day wherever the server runs.
     completions: [{ type: String, match: /^\d{4}-\d{2}-\d{2}$/ }],
     archived: { type: Boolean, default: false },
+    // Optional: notify every day at this time ("07:30", the user's own clock), and the
+    // last day that was sent. See src/lib/push/daily.js.
+    remindTime: { type: String, match: /^\d{2}:\d{2}$/ },
+    notifiedOn: String,
   },
   { timestamps: true }
 );
