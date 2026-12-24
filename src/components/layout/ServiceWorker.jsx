@@ -1,5 +1,5 @@
 "use client";
-// Three small jobs for every page, done once the page has loaded in the browser:
+// Four small jobs for every page, done once the page has loaded in the browser:
 //
 // 1. Register the service worker (public/sw.js). That's what makes Orbit
 //    installable as an app, shows the offline page, and shows notifications.
@@ -11,7 +11,10 @@
 //    (InstallButton and InstallCard, see useInstallPrompt below), whichever page you're on.
 //
 // 3. Play Orbit's sound when a reminder arrives (src/lib/utils/reminder-alert.js).
+//
+// 4. Show the latest data when a reminder arrives or is stopped from its notification.
 import { useEffect, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { listenForReminders } from "@/lib/utils/reminder-alert";
 
 let installPrompt = null; // the saved signal, or null
@@ -19,7 +22,24 @@ const listeners = new Set();
 const notify = () => listeners.forEach((fn) => fn());
 
 export default function ServiceWorker() {
+  const router = useRouter();
   useEffect(() => listenForReminders(), []);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let timer;
+    const refresh = ({ data }) => {
+      if (data?.type !== "refresh") return;
+      // The notification can arrive just before the server has finished its round.
+      clearTimeout(timer);
+      timer = setTimeout(() => router.refresh(), 2000);
+    };
+    navigator.serviceWorker.addEventListener("message", refresh);
+    return () => {
+      clearTimeout(timer);
+      navigator.serviceWorker.removeEventListener("message", refresh);
+    };
+  }, [router]);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {

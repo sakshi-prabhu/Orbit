@@ -65,3 +65,14 @@ export function monthLabel(month) {
     timeZone: "UTC",
   });
 }
+
+// "Today, 18:00" / "Tomorrow, 09:00" / "Mon 15 Dec, 09:00", in the user's own time zone.
+export function describeWhen(iso) {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const day = localDayOf(date);
+  if (day === dayString()) return `Today, ${time}`;
+  if (day === dayString(1)) return `Tomorrow, ${time}`;
+  if (day === dayString(-1)) return `Yesterday, ${time}`;
+  return `${date.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${time}`;
+}

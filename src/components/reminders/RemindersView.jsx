@@ -5,9 +5,10 @@
 import { startTransition, useOptimistic, useState } from "react";
 import { CalendarDays, Pencil, Plus, Trash2 } from "lucide-react";
 import PushToggle from "./PushToggle";
+import UnansweredReminders from "./UnansweredReminders";
 import { addReminder, editReminder, removeReminder } from "@/app/actions/reminders";
 import { useIsBrowser } from "@/hooks/useIsBrowser";
-import { dayString, localDayOf } from "@/lib/utils/dates";
+import { dayString, describeWhen, localDayOf } from "@/lib/utils/dates";
 
 const INPUT =
   "rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
@@ -30,10 +31,12 @@ function Reminders({ reminders }) {
   }
 
   const upcoming = shown.filter((r) => !r.sent);
-  const sent = shown.filter((r) => r.sent);
+  const unanswered = shown.filter((r) => r.state === "ringing" || r.state === "missed");
+  const sent = shown.filter((r) => r.state === "done");
 
   return (
     <div className="flex flex-col gap-6">
+      <UnansweredReminders reminders={unanswered} />
       <PushToggle onlyWhenOff />
       <AddReminderForm />
 
@@ -225,17 +228,6 @@ function EditReminderForm({ reminder, onClose }) {
       </form>
     </li>
   );
-}
-
-// "Today, 18:00" / "Tomorrow, 09:00" / "Mon 15 Dec, 09:00", in the user's own time zone.
-function describeWhen(iso) {
-  const date = new Date(iso);
-  const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const day = localDayOf(date);
-  if (day === dayString()) return `Today, ${time}`;
-  if (day === dayString(1)) return `Tomorrow, ${time}`;
-  if (day === dayString(-1)) return `Yesterday, ${time}`;
-  return `${date.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${time}`;
 }
 
 export function RemindersSkeleton() {

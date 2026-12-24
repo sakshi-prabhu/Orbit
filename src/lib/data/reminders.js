@@ -25,7 +25,16 @@ function toPlain(doc) {
     sent: doc.sent,
     sentAt: doc.sentAt ? doc.sentAt.toISOString() : null,
     eventId: doc.eventId ? doc.eventId.toString() : null,
+    state: stateOf(doc),
   };
+}
+
+// "waiting" (not due yet), "ringing", "missed" (rang out, nobody pressed Done) or
+// "done" (also event reminders, which ring once, and ones from before ringing existed).
+function stateOf(doc) {
+  if (!doc.sent) return "waiting";
+  if (doc.nextAt) return "ringing";
+  return doc.rings && !doc.doneAt ? "missed" : "done";
 }
 
 // --- Reading ---------------------------------------------------------------
@@ -102,6 +111,21 @@ export async function deleteReminder(userId, reminderId) {
   await connectDB();
   const { deletedCount } = await Reminder.deleteOne({ _id: reminderId, userId });
   return deletedCount ? { deleted: true } : { notFound: true };
+}
+
+// Stop a ringing (or missed) reminder. action: "done", or "snooze" to make it
+// wait again and ring in 10 minutes. Returns { ok: true } or { notFound: true }.
+const SNOOZE_MINUTES = 10;
+export async function stopReminder(userId, reminderId, action) {
+  if (!mongoose.isValidObjectId(reminderId)) return { notFound: true };
+  await connectDB();
+  const { matchedCount } = await Reminder.updateOne(
+    { _id: reminderId, userId, sent: true, eventId: null, doneAt: null },
+    action === "snooze"
+      ? { $set: { sent: false, remindAt: new Date(Date.now() + SNOOZE_MINUTES * 60_000) }, $unset: { sentAt: 1, nextAt: 1, rings: 1 } }
+      : { $set: { doneAt: new Date() }, $unset: { nextAt: 1 } }
+  );
+  return matchedCount ? { ok: true } : { notFound: true };
 }
 
 // --- Event reminders -----------------------------------------------------------

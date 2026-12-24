@@ -11,6 +11,14 @@ const reminderSchema = new mongoose.Schema(
     message: { type: String, required: true, trim: true, maxlength: 300 },
     remindAt: { type: Date, required: true },
     sent: { type: Boolean, default: false },
+    // Your own reminders keep ringing until you stop them (src/lib/push/send.js):
+    //   nextAt: when to ring again; not set = not ringing (any more);
+    //   rings:  how many times it has rung;
+    //   doneAt: when you pressed Done. Rung out without it = missed.
+    // Event reminders ring once and don't use these.
+    nextAt: { type: Date },
+    rings: { type: Number },
+    doneAt: { type: Date },
     // Set when the reminder was made by a calendar event's "Remind me" option.
     // Changing or deleting the event changes or deletes this reminder too.
     eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", index: true },
@@ -23,5 +31,7 @@ const reminderSchema = new mongoose.Schema(
 
 // Matches the timer's question exactly: "unsent, and remindAt is in the past".
 reminderSchema.index({ sent: 1, remindAt: 1 });
+// "Which ones should ring again now?" sparse: only the ringing ones are in it.
+reminderSchema.index({ nextAt: 1 }, { sparse: true });
 
 export default mongoose.models.Reminder || mongoose.model("Reminder", reminderSchema);

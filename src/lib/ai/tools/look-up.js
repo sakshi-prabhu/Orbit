@@ -90,7 +90,7 @@ export async function lookUp({ what, from, to, query }, { userId, timeZone, toda
     const reminders = await listReminders(userId);
     lines = reminders
       .filter((r) => inRange(dayIn(r.remindAt, timeZone)))
-      .map((r) => `${r.message}: ${withWeekday(dayIn(r.remindAt, timeZone))} ${timeIn(r.remindAt, timeZone)}${r.sent ? " (already sent)" : ""}`);
+      .map((r) => `${r.message}: ${withWeekday(dayIn(r.remindAt, timeZone))} ${timeIn(r.remindAt, timeZone)}${{ ringing: " (ringing now)", missed: " (missed)", done: " (already sent)" }[r.state] ?? ""}`);
   }
 
   if (what === "habits") {

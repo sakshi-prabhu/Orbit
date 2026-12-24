@@ -58,13 +58,23 @@ self.addEventListener("push", (event) => {
 
       await self.registration.showNotification(data.title || "Orbit", {
         body: data.body || "",
-        data: { url: data.url || "/reminders" },
+        data: { url: data.url || "/reminders", stop: data.stop },
         // Same tag = replace the old notification instead of stacking a copy.
         // renotify: still make a sound when that happens.
         ...(data.tag && { tag: data.tag, renotify: !silent }),
+        // A reminder that rings until it's stopped: stay on screen, with two buttons
+        // (Android and computers; iPhones don't show buttons, so there you tap it).
+        ...(data.stop && {
+          requireInteraction: true,
+          actions: [
+            { action: "done", title: "Done" },
+            { action: "snooze", title: "Snooze 10 min" },
+          ],
+        }),
         // Browsers refuse a silent notification that vibrates; the page does it then.
         ...(silent ? { silent: true } : { vibrate: alert.vibrate ? [200, 100, 200] : [] }),
       });
+      await refreshPages();
     })()
   );
 });
@@ -98,11 +108,44 @@ async function findPageThatCanPlay() {
   return Promise.any(answers).catch(() => null);
 }
 
+// Open Orbit pages show the latest reminders again (src/components/layout/ServiceWorker.jsx).
+async function refreshPages() {
+  for (const page of await self.clients.matchAll({ type: "window" })) page.postMessage({ type: "refresh" });
+}
+
+// Done or Snooze was pressed on the notification. The token in the message proves
+// it came from Orbit, so this works even if you've been logged out since.
+async function stopReminder({ id, token }, action) {
+  const res = await fetch(`/api/reminders/${id}/stop`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, action }),
+  });
+  // 404: already stopped or deleted, which is fine too.
+  if (!res.ok && res.status !== 404) throw new Error(`answered ${res.status}`);
+  await refreshPages();
+}
+
 // The notification was clicked: bring Orbit to the front on the right page,
 // or open a new tab if Orbit isn't open.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  const { url: path, stop } = event.notification.data ?? {};
+  const url = new URL(path || "/", self.location.origin).href;
+
+  if (stop && event.action) {
+    event.waitUntil(
+      stopReminder(stop, event.action).catch(() =>
+        // No connection: say so, because it will ring again.
+        self.registration.showNotification("Couldn't stop the reminder", {
+          body: "Check your connection, then tap here and press Done.",
+          data: { url: "/reminders" },
+          tag: stop.id,
+        })
+      )
+    );
+    return;
+  }
 
   event.waitUntil(
     (async () => {

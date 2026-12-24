@@ -6,7 +6,7 @@
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
 import { requireUserId } from "@/lib/auth/dal";
-import { createReminder, deleteReminder, remindersTag, updateReminder } from "@/lib/data/reminders";
+import { createReminder, deleteReminder, remindersTag, stopReminder, updateReminder } from "@/lib/data/reminders";
 import { pushToUser, removeSubscription, saveSubscription } from "@/lib/push/send";
 
 async function currentUserId() {
@@ -39,6 +39,14 @@ export async function editReminder(reminderId, changes) {
 export async function removeReminder(reminderId) {
   const userId = await currentUserId();
   const result = await deleteReminder(userId, reminderId);
+  updateTag(remindersTag(userId));
+  return result;
+}
+
+// Done or Snooze on a ringing or missed reminder. action: "done" | "snooze".
+export async function answerReminder(reminderId, action) {
+  const userId = await currentUserId();
+  const result = await stopReminder(userId, reminderId, action === "snooze" ? "snooze" : "done");
   updateTag(remindersTag(userId));
   return result;
 }

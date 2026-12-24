@@ -10,6 +10,7 @@
 import "server-only";
 import { sendNotification, setVapidDetails } from "web-push";
 import * as z from "zod";
+import { makeStopToken } from "./stop-token";
 import { connectDB } from "@/lib/db/connect";
 import PushSubscription from "@/models/PushSubscription";
 import Reminder from "@/models/Reminder";
@@ -70,9 +71,11 @@ export async function removeSubscription(userId, endpoint) {
 // --- Sending ---------------------------------------------------------------------
 
 // Send one notification to every browser this user has subscribed.
-// payload: { title, body, url, tag } (read by public/sw.js).
+// payload: { title, body, url, tag, stop } (read by public/sw.js).
+// topic: a newer message with the same topic replaces one the phone hasn't got yet,
+// so a phone that was off isn't flooded.
 // Returns how many browsers accepted it.
-export async function pushToUser(userId, payload) {
+export async function pushToUser(userId, payload, topic) {
   setup();
   await connectDB();
   const subs = await PushSubscription.find({ userId }).lean();
@@ -86,7 +89,7 @@ export async function pushToUser(userId, payload) {
         await sendNotification(
           { endpoint: sub.endpoint, keys: sub.keys },
           JSON.stringify(payload),
-          { TTL: 60 * 60, urgency: "high" }
+          { TTL: 60 * 60, urgency: "high", ...(topic && { topic }) }
         );
         return true;
       } catch (err) {
@@ -104,12 +107,20 @@ export async function pushToUser(userId, payload) {
   return results.filter(Boolean).length;
 }
 
-// The job the timer runs every minute: send every reminder that is due.
+// Your own reminders ring like an alarm: at their time, then again about every
+// minute until you press Done or Snooze, at most 10 more times.
+const REPEATS = 10;
+// A little under a minute, because the timer doesn't come at exactly the same second
+// each time; with a full 60 seconds it would now and then skip a minute.
+const RING_AGAIN_MS = 45_000;
+
+// The job the timer runs every minute: send every reminder that is due, and ring
+// the ones nobody has stopped yet.
 // Returns { sent, userIds } so the caller can refresh those users' pages.
 export async function sendDueReminders() {
   await connectDB();
   const now = new Date();
-  const due = await Reminder.find({ sent: false, remindAt: { $lte: now } })
+  const due = await Reminder.find({ $or: [{ sent: false, remindAt: { $lte: now } }, { nextAt: { $lte: now } }] })
     .sort({ remindAt: 1 })
     .limit(100) // anything left over goes out on the next run, a minute later
     .lean();
@@ -117,25 +128,43 @@ export async function sendDueReminders() {
   const userIds = new Set();
   let sent = 0;
   for (const reminder of due) {
-    // "Claim" the reminder before sending: only update it if it is STILL unsent.
+    // "Claim" the reminder before sending: only update it if it is STILL due.
     // If two timers ever run at once, only one of them wins, so you never get
-    // the same reminder twice. It also checks the time again, because the
-    // reminder may have been edited to a later time since we looked it up;
-    // and we send the reminder as it is now, with any new message.
+    // the same one twice. It also notices a reminder that was edited to a later
+    // time or stopped since we looked it up; and we send the reminder as it is
+    // now, with any new message.
+    const first = !reminder.sent;
+    const rings = first ? 1 : reminder.rings + 1;
+    const again = !reminder.eventId && rings <= REPEATS;
     const claimed = await Reminder.findOneAndUpdate(
-      { _id: reminder._id, sent: false, remindAt: { $lte: now } },
-      { $set: { sent: true, sentAt: now } },
-      { new: true }
+      first ? { _id: reminder._id, sent: false, remindAt: { $lte: now } } : { _id: reminder._id, nextAt: reminder.nextAt },
+      {
+        $set: {
+          ...(first && { sent: true, sentAt: now }),
+          ...(!reminder.eventId && { rings }),
+          ...(again && { nextAt: new Date(now.getTime() + RING_AGAIN_MS) }),
+        },
+        ...(!again && { $unset: { nextAt: 1 } }),
+      },
+      { returnDocument: "after" }
     ).lean();
     if (!claimed) continue;
 
-    userIds.add(claimed.userId.toString());
-    await pushToUser(claimed.userId, {
-      title: "Orbit reminder",
-      body: claimed.message,
-      url: claimed.eventId ? "/calendar" : "/reminders",
-      tag: claimed._id.toString(),
-    });
+    // The pages only look different after the first ring and once it has rung out.
+    if (first || !again) userIds.add(claimed.userId.toString());
+    const id = claimed._id.toString();
+    await pushToUser(
+      claimed.userId,
+      {
+        title: "Orbit reminder",
+        body: claimed.message,
+        url: claimed.eventId ? "/calendar" : "/reminders",
+        tag: id,
+        // For the Done and Snooze buttons on the notification.
+        ...(!claimed.eventId && { stop: { id, token: await makeStopToken(claimed.userId.toString(), id) } }),
+      },
+      id
+    );
     sent++;
   }
   return { sent, userIds: [...userIds] };

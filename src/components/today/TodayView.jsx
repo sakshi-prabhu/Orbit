@@ -14,6 +14,7 @@ import { Bell, CalendarDays, Check, CheckSquare, Flame } from "lucide-react";
 import Chat from "@/components/assistant/Chat";
 import { COLOR_STYLES } from "@/components/calendar/colors";
 import { describeTime } from "@/components/calendar/DayAgenda";
+import UnansweredReminders from "@/components/reminders/UnansweredReminders";
 import PushToggle from "@/components/reminders/PushToggle";
 import { changeHabit } from "@/app/actions/habits";
 import { setTaskDone } from "@/app/actions/tasks";
@@ -77,6 +78,8 @@ function Today({ name, data }) {
         <p className="text-sm text-zinc-500">{formatDay(day)}</p>
         <h1 className="text-2xl font-semibold">Today</h1>
       </div>
+
+      <UnansweredReminders reminders={data.unanswered} />
 
       {/* The assistant, with its greeting. Cards it shows save through the same
           actions, so the lists below update when you press Add. */}

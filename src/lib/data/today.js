@@ -23,6 +23,7 @@ export async function loadToday(userId) {
     tasks, // the browser keeps the ones due by today, and those ticked off today
     events,
     reminders: reminders.filter((r) => !r.sent),
+    unanswered: reminders.filter((r) => r.state === "ringing" || r.state === "missed"),
     habits: habits.filter((h) => !h.archived),
   };
 }
