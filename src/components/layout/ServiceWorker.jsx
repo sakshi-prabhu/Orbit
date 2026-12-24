@@ -7,8 +7,8 @@
 //
 // 2. Keep the browser's "this site can be installed" signal (Chrome, Edge and
 //    Android send `beforeinstallprompt`; Safari doesn't). It usually arrives once,
-//    soon after the first page loads, so it's kept here for the Install button
-//    on the Settings page (see useInstallPrompt below), whichever page you're on.
+//    soon after the first page loads, so it's kept here for the Install buttons
+//    (InstallButton and InstallCard, see useInstallPrompt below), whichever page you're on.
 //
 // 3. Play Orbit's sound when a reminder arrives (src/lib/utils/reminder-alert.js).
 import { useEffect, useSyncExternalStore } from "react";

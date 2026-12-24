@@ -6,22 +6,26 @@
 //   - Chrome, Edge, Android: we get a signal and can show our own Install button;
 //   - iPhone and iPad (Safari): no button is possible, so we explain the steps;
 //   - already running as an app: we just say so.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Download, Share } from "lucide-react";
 import { useInstallPrompt } from "./ServiceWorker";
 import { useIsBrowser } from "@/hooks/useIsBrowser";
+import { isAppleTouch, runsAsApp } from "@/lib/utils/install";
 
 export default function InstallCard() {
   const isBrowser = useIsBrowser();
   const { canInstall, install } = useInstallPrompt();
   const [justInstalled, setJustInstalled] = useState(false);
+
+  // The iPhone Install button links to /settings#install. This card loads after the
+  // page has opened, too late for the browser's own jump, so it scrolls itself into view.
+  useEffect(() => {
+    if (window.location.hash === "#install") document.getElementById("install")?.scrollIntoView();
+  }, []);
+
   if (!isBrowser) return <Card />;
 
-  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-  // iPads say they're Macs, but Macs have no touch screen.
-  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-
-  if (standalone || justInstalled) {
+  if (runsAsApp() || justInstalled) {
     return (
       <Card>
         <p className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
@@ -46,7 +50,7 @@ export default function InstallCard() {
     );
   }
 
-  if (apple) {
+  if (isAppleTouch()) {
     return (
       <Card>
         <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
@@ -71,7 +75,7 @@ export default function InstallCard() {
 
 function Card({ children }) {
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <section id="install" className="scroll-mt-6 flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
       <h2 className="font-medium">Install Orbit</h2>
       {children}
     </section>

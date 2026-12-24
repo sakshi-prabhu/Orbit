@@ -4,6 +4,7 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import InstallButton from "./InstallButton";
 import NavLink from "./NavLink";
 import UserMenu from "./UserMenu";
 import { navItems, settingsItem } from "./nav-items";
@@ -28,6 +29,7 @@ export default function Sidebar() {
         ))}
       </nav>
 
+      <InstallButton />
       <NavLink href={settingsItem.href} />
 
       {/* UserMenu reads the login cookie, so it loads separately; until then an empty space of the same height holds its place. */}
