@@ -7,12 +7,16 @@
 // The question box is ready for typing as soon as the page opens. On a computer
 // you can just type. Phones only open the keyboard after a tap on the page, so
 // there, until the chat starts, a tap anywhere on the empty part opens it.
+//
+// The microphone asks by voice (see useVoice.js): the words appear in the question
+// box and are sent when you go quiet. The speaker button under an answer reads it out.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Sparkles, SquarePen, Square } from "lucide-react";
+import { ArrowUp, Mic, Sparkles, SquarePen, Square, Volume2 } from "lucide-react";
 import SuggestionCard from "./SuggestionCard";
 import { useIsBrowser } from "@/hooks/useIsBrowser";
+import { useVoice } from "@/hooks/useVoice";
 import { dayString } from "@/lib/utils/dates";
 import { firstName, greetingFor, pickToday, summarize } from "@/lib/utils/today";
 
@@ -30,6 +34,7 @@ export default function Chat({ name = "", today = null }) {
   const list = useRef(null); // the scrolling box
   const input = useRef(null); // the question box
   const busy = status !== null;
+  const voice = useVoice();
 
   // Follow the answer as it grows, by scrolling the chat's box and not the page.
   // Editing a card doesn't count, so it won't jump away while you change a time.
@@ -65,6 +70,8 @@ export default function Chat({ name = "", today = null }) {
   async function ask(text) {
     const content = text.trim();
     if (!content || busy) return;
+    voice.cancel();
+    voice.stopSpeaking();
 
     const conversation = [...messages, { role: "user", content }];
     setMessages([...conversation, { role: "assistant", content: "", suggestions: [] }]);
@@ -110,11 +117,31 @@ export default function Chat({ name = "", today = null }) {
     }
   }
 
+  // Asks by voice. Anything already typed stays in front of what is said.
+  function talk() {
+    const typed = question.trim();
+    const withTyped = (heard) => (typed ? `${typed} ${heard}` : heard);
+    voice.listen({
+      onWords: (heard) => setQuestion(withTyped(heard)),
+      onDone: (heard) => latestAsk.current(withTyped(heard)),
+    });
+  }
+
+  // Talking takes a while, and a card may be confirmed meanwhile. So when it ends, use
+  // the newest ask(), which knows that, and not the one from when the microphone was tapped.
+  const latestAsk = useRef(ask);
+  useEffect(() => {
+    latestAsk.current = ask;
+  });
+
   // Clears the conversation; an answer still being written is stopped first.
   // Called by New chat.
   function newChat() {
     request.current?.abort();
     request.current = null;
+    if (voice.listening) setQuestion(""); // half a spoken question
+    voice.cancel();
+    voice.stopSpeaking();
     setStatus(null);
     setMessages([]);
     input.current?.focus();
@@ -166,6 +193,20 @@ export default function Chat({ name = "", today = null }) {
                   {m.role === "user" ? m.content : m.content.trimStart().replaceAll("**", "")}
                 </p>
               )}
+              {/* Read aloud: tap to listen, tap again to stop. Not while the answer is still being written. */}
+              {voice.canSpeak && m.role === "assistant" && m.content.trim() && !(busy && i === messages.length - 1) && (
+                <button
+                  type="button"
+                  onClick={() => (voice.speaking === i ? voice.stopSpeaking() : voice.speak(m.content, i))}
+                  aria-label={voice.speaking === i ? "Stop reading" : "Read aloud"}
+                  title={voice.speaking === i ? "Stop reading" : "Read aloud"}
+                  className={`-ml-2 self-start rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-900 ${
+                    voice.speaking === i ? "text-indigo-600 dark:text-indigo-400" : "text-zinc-500"
+                  }`}
+                >
+                  {voice.speaking === i ? <Square size={18} /> : <Volume2 size={18} />}
+                </button>
+              )}
               {m.suggestions?.map((s, j) => (
                 <SuggestionCard key={j} suggestion={s} onChange={(changes) => changeSuggestion(i, j, changes)} />
               ))}
@@ -175,6 +216,8 @@ export default function Chat({ name = "", today = null }) {
           ))}
         </ul>
       )}
+
+      {voice.problem && <p role="alert" className="text-center text-sm text-red-600">{voice.problem}</p>}
 
       <form
         onSubmit={(e) => {
@@ -188,7 +231,8 @@ export default function Chat({ name = "", today = null }) {
           ref={input}
           rows={1}
           maxLength={4000}
-          placeholder="Ask Orbit…"
+          placeholder={voice.listening ? "Listening…" : "Ask Orbit…"}
+          readOnly={voice.listening}
           aria-label="Your question"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
@@ -202,6 +246,18 @@ export default function Chat({ name = "", today = null }) {
           }}
           className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-base outline-none md:text-sm"
         />
+        {voice.canListen && !busy && (
+          <button
+            type="button"
+            onClick={voice.listening ? voice.finish : talk}
+            aria-label={voice.listening ? "Finish talking" : "Talk to Orbit"}
+            className={`rounded-lg p-2 ${
+              voice.listening ? "animate-pulse bg-red-600 text-white" : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+            }`}
+          >
+            <Mic size={18} />
+          </button>
+        )}
         {busy ? (
           <button type="button" onClick={() => request.current?.abort()} aria-label="Stop" className="rounded-lg bg-zinc-200 p-2 dark:bg-zinc-800">
             <Square size={18} />

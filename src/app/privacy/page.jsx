@@ -7,7 +7,7 @@ import Link from "next/link";
 
 export const metadata = { title: "Privacy · Orbit" };
 
-const UPDATED = "24 December 2026";
+const UPDATED = "25 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -38,7 +38,11 @@ export default function PrivacyPage() {
           tasks, events, reminders, notes or habits to answer, those are sent too. If you don&apos;t use the assistant, nothing is sent to them.
         </p>
         <p>
-          Orbit uses their free plans. On Google&apos;s, what is sent may be used to improve Google&apos;s products, and people at Google may read some of it. Groq says it normally doesn&apos;t keep what is sent.
+          If you talk to the assistant, your browser turns your voice into text. Many browsers send the sound to the company behind them for this, such as
+          Google for Chrome or Apple for Safari. Orbit only gets the text, never the sound. The microphone is only on after you tap it, until you finish talking.
+        </p>
+        <p>
+          Orbit uses the free plans of Google Gemini and Groq. On Google&apos;s, what is sent may be used to improve Google&apos;s products, and people at Google may read some of it. Groq says it normally doesn&apos;t keep what is sent.
           So <strong>don&apos;t type passwords, bank details, health information or other secrets</strong> into the assistant, or keep them in notes it might look up.
         </p>
         <p>
