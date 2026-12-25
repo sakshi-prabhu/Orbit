@@ -44,6 +44,11 @@ self.addEventListener("fetch", (event) => {
 
 // --- Notifications ------------------------------------------------------------
 
+// Orbit's pictures on every notification. icon = the coloured one beside the text;
+// badge = the small one in Android's status bar, which uses only its shape.
+// (iPhones ignore both and show the app's own icon.)
+const PICTURES = { icon: "/icons/icon-192.png", badge: "/icons/badge-96.png" };
+
 // A push message arrived from the server (src/lib/push/send.js): show it.
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
@@ -58,6 +63,7 @@ self.addEventListener("push", (event) => {
       const silent = alert.sound === "silent" || Boolean(page);
 
       await self.registration.showNotification(data.title || "Orbit", {
+        ...PICTURES,
         body: data.body || "",
         data: { url: data.url || "/reminders", stop: data.stop },
         // Same tag = replace the old notification instead of stacking a copy.
@@ -150,6 +156,7 @@ self.addEventListener("notificationclick", (event) => {
       stopReminder(stop, event.action).catch(() =>
         // No connection: say so, because it will ring again.
         self.registration.showNotification("Couldn't stop the reminder", {
+          ...PICTURES,
           body: "Check your connection, then tap here and press Done.",
           data: { url: "/reminders" },
           tag: stop.id,

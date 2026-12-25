@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="56 56 400 400">
+  <!-- The small icon in Android's status bar: only the shape counts, Android picks the colour.
+       So it's white on nothing, with real gaps, and thicker than icon.svg because it's tiny. -->
+  <defs>
+    <mask id="gaps" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <!-- the front of the ring passes over the planet -->
+      <path d="M74 256 A182 52 0 0 0 438 256" fill="none" stroke="#000" stroke-width="62"/>
+    </mask>
+  </defs>
+  <g transform="rotate(-24 256 256)" fill="#fff">
+    <circle cx="256" cy="256" r="122" mask="url(#gaps)"/>
+    <ellipse cx="256" cy="256" rx="182" ry="52" fill="none" stroke="#fff" stroke-width="28"/>
+  </g>
+</svg>

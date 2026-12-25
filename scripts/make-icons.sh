@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Makes every app icon from the two drawings in public/icons/:
+# Makes every app icon from the three drawings in public/icons/:
 #   icon.svg           rounded corners: browser tab, Android, the install prompt
 #   icon-maskable.svg  square: Android cuts its own shape (circle, squircle...),
 #                      and iPhone rounds the corners itself
-# Run it after changing either drawing:  bash scripts/make-icons.sh
+#   badge.svg          white shape only: the small icon in Android's status bar
+# Run it after changing a drawing:  bash scripts/make-icons.sh
 # Needs Google Chrome (to draw the SVG) and ImageMagick (to resize).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,11 +23,13 @@ draw() {
 
 draw "$icons/icon.svg" "$tmp/icon.png"
 draw "$icons/icon-maskable.svg" "$tmp/maskable.png"
+draw "$icons/badge.svg" "$tmp/badge.png"
 
 size() { convert "$1" -filter Lanczos -resize "$2x$2" -strip "$3"; }
 size "$tmp/icon.png" 192 "$icons/icon-192.png"
 size "$tmp/icon.png" 512 "$icons/icon-512.png"
 size "$tmp/maskable.png" 512 "$icons/icon-maskable-512.png"
+size "$tmp/badge.png" 96 "$icons/badge-96.png"
 # Next.js puts these in every page's <head> by itself, because of where they are.
 size "$tmp/maskable.png" 180 src/app/apple-icon.png
 cp "$icons/icon.svg" src/app/icon.svg
