@@ -10,6 +10,7 @@ import { addHabit, changeHabit, removeHabit } from "@/app/actions/habits";
 import { addToNote, removeNote, saveNote } from "@/app/actions/notes";
 import { addReminder, editReminder, removeReminder } from "@/app/actions/reminders";
 import { addTask, editTask, removeTask, setTaskDone } from "@/app/actions/tasks";
+import { dayForTime } from "@/components/tasks/task-form";
 import { dayString, morningOf } from "@/lib/utils/dates";
 
 // The browser turns a local day and time into an exact moment (it knows the time zone).
@@ -18,29 +19,41 @@ const moment = (day, time) => new Date(`${day}T${time}`);
 const KINDS = {
   task: {
     label: "Task",
-    fields: [{ name: "dueDate", type: "date", label: "Due date" }],
+    fields: [
+      { name: "dueDate", type: "date", label: "Due date" },
+      { name: "time", type: "time", label: "Notify at (empty = no notification)" },
+    ],
     icon: CheckSquare,
-    details: (s) => [s.dueDate ? `Due ${dayLabel(s.dueDate)}` : "No due date", s.priority && `${s.priority} priority`],
+    details: (s) => [s.dueDate ? `Due ${dayLabel(s.dueDate)}` : "No due date", notifyLabel(s.time), s.priority && `${s.priority} priority`],
     save: (s) => {
       const form = new FormData();
       form.set("title", s.title);
       form.set("priority", s.priority ?? "medium");
-      form.set("dueDate", s.dueDate ?? "");
+      form.set("dueDate", s.dueDate || (s.time ? dayForTime(s.time) : ""));
+      form.set("remindTime", s.time ?? "");
       return addTask(undefined, form);
     },
   },
   event: {
     label: "Event",
-    fields: [
+    // The notification time is only there if the user asked for one.
+    fields: (s) => [
       { name: "day", type: "date", label: "Day", required: true },
       { name: "startTime", type: "time", label: "Start time (empty = all day)" },
+      ...(s.notifyTime === undefined ? [] : [{ name: "notifyTime", type: "time", label: "Notify at (empty = the usual time)" }]),
     ],
     icon: CalendarDays,
-    details: (s) => [dayLabel(s.day), s.startTime ? `${s.startTime} to ${clock(eventEnd(s))}` : "All day"],
-    save: (s) =>
-      s.startTime
-        ? saveEvent({ title: s.title, start: moment(s.day, s.startTime).toISOString(), end: eventEnd(s).toISOString() })
-        : saveEvent({ title: s.title, allDay: true, start: s.day, end: s.day, remindAt: morningOf(s.day) }),
+    details: (s) => [dayLabel(s.day), s.startTime ? `${s.startTime} to ${clock(eventEnd(s))}` : "All day", notifyLabel(s.notifyTime)],
+    save: (s) => {
+      if (!s.startTime) {
+        const remindAt = s.notifyTime ? moment(s.day, s.notifyTime).toISOString() : morningOf(s.day);
+        return saveEvent({ title: s.title, allDay: true, start: s.day, end: s.day, remindAt });
+      }
+      const start = moment(s.day, s.startTime);
+      const remindBefore = s.notifyTime ? (start - moment(s.day, s.notifyTime)) / 60_000 : 0;
+      if (remindBefore < 0) return { errors: { notifyTime: ["Pick a notification time before the event starts."] } };
+      return saveEvent({ title: s.title, start: start.toISOString(), end: eventEnd(s).toISOString(), remindBefore });
+    },
   },
   reminder: {
     label: "Reminder",
@@ -54,12 +67,13 @@ const KINDS = {
   },
   habit: {
     label: "Habit",
-    fields: [],
+    fields: [{ name: "time", type: "time", label: "Notify at (empty = no notification)" }],
     icon: Flame,
-    details: () => ["Every day"],
+    details: (s) => ["Every day", notifyLabel(s.time)],
     save: (s) => {
       const form = new FormData();
       form.set("name", s.name);
+      form.set("remindTime", s.time ?? "");
       return addHabit(undefined, form);
     },
   },
@@ -102,6 +116,7 @@ const KINDS = {
       ITEM_LABELS[s.what],
       s.title && `Rename to "${s.title}"`,
       s.what === "task" && (s.day ?? "") !== (s.from?.day ?? "") && (s.day ? `Due ${dayLabel(s.day)}` : "No due date"),
+      (s.what === "task" || s.what === "habit") && newTime(s) && (notifyLabel(s.time) || "No notification"),
       s.what === "task" && s.priority !== s.from?.priority && `${s.priority} priority`,
       moved(s) && `Move to ${dayLabel(s.day)}${s.time ? `, ${s.time}` : s.what === "event" ? ", all day" : ""}`,
       s.addText && `Add: ${s.addText}`,
@@ -126,7 +141,11 @@ const ITEM_LABELS = { task: "Task", event: "Event", reminder: "Reminder", note: 
 
 // What can be corrected on a "change" card before saving.
 const EDIT_FIELDS = {
-  task: [{ name: "day", type: "date", label: "Due date (empty = none)" }],
+  task: [
+    { name: "day", type: "date", label: "Due date (empty = none)" },
+    { name: "time", type: "time", label: "Notify at (empty = no notification)" },
+  ],
+  habit: [{ name: "time", type: "time", label: "Notify at (empty = no notification)" }],
   event: [
     { name: "day", type: "date", label: "Day", required: true },
     { name: "time", type: "time", label: "Start time (empty = all day)" },
@@ -136,6 +155,9 @@ const EDIT_FIELDS = {
     { name: "time", type: "time", label: "Time", required: true },
   ],
 };
+
+const notifyLabel = (time) => time && `Notify at ${time}`;
+const newTime = (s) => (s.time ?? "") !== (s.from?.time ?? "");
 
 // Has an event or reminder moved to another day or time?
 const moved = (s) => (s.what === "event" || s.what === "reminder") && ((s.day ?? "") !== (s.from?.day ?? "") || (s.time ?? "") !== (s.from?.time ?? ""));
@@ -147,7 +169,11 @@ async function saveEdit(s) {
   if (s.what === "task") {
     if (s.title) changes.title = s.title;
     if (s.priority && s.priority !== s.from?.priority) changes.priority = s.priority;
-    if ((s.day ?? "") !== (s.from?.day ?? "")) changes.dueDate = s.day ?? "";
+    if (newTime(s)) changes.remindTime = s.time ?? "";
+    // A new time needs a day; without a day there's no notification.
+    const day = s.day || (newTime(s) && s.time ? dayForTime(s.time) : "");
+    if (day !== (s.from?.day ?? "")) changes.dueDate = day;
+    if (changes.dueDate === "" && s.time) changes.remindTime = "";
     return isEmpty(changes) ?? editTask(s.id, changes);
   }
   if (s.what === "event") {
@@ -167,7 +193,9 @@ async function saveEdit(s) {
     }
     return s.addText ? addToNote(s.id, s.addText) : { ok: true };
   }
-  return s.title ? changeHabit(s.id, { name: s.title }) : isEmpty(changes);
+  if (s.title) changes.name = s.title;
+  if (newTime(s)) changes.remindTime = s.time ?? "";
+  return isEmpty(changes) ?? changeHabit(s.id, changes);
 }
 
 const isEmpty = (changes) => (Object.keys(changes).length === 0 ? { errors: { changes: ["There's nothing to change."] } } : null);

@@ -1,6 +1,7 @@
 // Everything the assistant is able to do. The model can't touch the database:
 // it can only ask for one of these by name, and we decide what happens.
 import "server-only";
+import { addDays } from "@/lib/utils/dates";
 import { findDone, findItem } from "./find-done";
 import { loadItems, pick } from "./find-item";
 import { LookUpArgs, lookUp, lookUpTool } from "./look-up";
@@ -63,6 +64,14 @@ export async function runTool(name, args, context) {
     }
     const parsed = SUGGESTIONS[kind].safeParse(args);
     if (!parsed.success) return { result: explain(parsed.error) };
+    if (kind === "task") oneTime(parsed.data);
+    // "Remind me at 5" said at 7 in the evening means tomorrow.
+    if (kind === "reminder") {
+      parsed.data.day = dayForTime(parsed.data.time, parsed.data.day, context);
+      const now = timeIn(Date.now(), context.timeZone);
+      if (parsed.data.day === context.today && parsed.data.time < now) return { result: `Error: that time has passed. It's now ${now}. Ask the user for another time.` };
+    }
+    if (kind === "task" && parsed.data.time) parsed.data.dueDate = dayForTime(parsed.data.time, parsed.data.dueDate, context);
     if ((parsed.data.dueDate ?? parsed.data.day) < context.today && kind !== "event") {
       return { result: `Error: that day is in the past. Today is ${context.today}.` };
     }
@@ -70,6 +79,25 @@ export async function runTool(name, args, context) {
   }
 
   return { result: `Error: there is no tool called ${name}.` };
+}
+
+// A task has one time: when it notifies. "Dinner at 7, notify me at 6:30" notifies
+// at 18:30 and keeps the other time in the title: "Dinner at 19:00".
+function oneTime(task) {
+  const { time, notifyTime } = task;
+  delete task.notifyTime;
+  if (!notifyTime) return;
+  if (time && time !== notifyTime && !/\d/.test(task.title)) task.title = `${task.title} at ${time}`.slice(0, 200);
+  task.time = notifyTime;
+}
+
+// The day of a task or reminder with a time. Without a day, it's the next time the clock shows that
+// time: today, or tomorrow if it has passed. The model often fills in today by itself,
+// so today only stays if the time is still to come or the user really said it.
+function dayForTime(time, day, { today, timeZone, said }) {
+  if (day && day !== today) return day;
+  if (time >= timeIn(Date.now(), timeZone) || /\b(today|tonight)\b/i.test(said)) return today;
+  return addDays(today, 1);
 }
 
 // "add/put/write X to/in/on my Y (note)", where Y is one of the user's notes.
@@ -84,7 +112,8 @@ async function addToNoteInstead(context) {
 
 // The card for changing `item`. Only what fits that kind is used; anything else
 // the model sent is left out. Returns { suggestion } or { error } for the model.
-function editSuggestion(item, args, { today, timeZone }) {
+function editSuggestion(item, args, context) {
+  const { today, timeZone } = context;
   const parsed = SUGGESTIONS.edit.pick({ title: true, day: true, time: true, priority: true, addText: true }).safeParse(args);
   if (!parsed.success) return { error: explain(parsed.error).replace(/^Error: /, "") };
   const { title, day, time, priority, addText } = parsed.data;
@@ -95,8 +124,19 @@ function editSuggestion(item, args, { today, timeZone }) {
   let changes = Boolean(s.title);
 
   if (item.what === "task") {
-    Object.assign(s, { day: day ?? item.dueDate, priority: priority ?? item.priority, from: { day: item.dueDate, priority: item.priority } });
-    changes ||= (day && day !== item.dueDate) || (priority && priority !== item.priority);
+    // A new time on a task without a day, or an overdue one, needs a day still to come.
+    const newDay = time && !(item.dueDate >= today) ? dayForTime(time, day, context) : (day ?? item.dueDate);
+    Object.assign(s, {
+      day: newDay,
+      time: time ?? item.time,
+      priority: priority ?? item.priority,
+      from: { day: item.dueDate, time: item.time, priority: item.priority },
+    });
+    changes ||= newDay !== item.dueDate || (time && time !== item.time) || (priority && priority !== item.priority);
+  }
+  if (item.what === "habit") {
+    Object.assign(s, { time: time ?? item.time, from: { time: item.time } });
+    changes ||= time && time !== item.time;
   }
   if (item.what === "event" || item.what === "reminder") {
     Object.assign(s, { day: day ?? item.day, time: time ?? item.time, from: { day: item.day, time: item.time } });

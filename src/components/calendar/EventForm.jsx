@@ -6,7 +6,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Bell, Trash2, X } from "lucide-react";
 import { COLOR_NAMES, COLOR_STYLES } from "./colors";
 import { removeEvent, saveEvent } from "@/app/actions/events";
-import { localDayOf, morningOf } from "@/lib/utils/dates";
+import { localDayOf } from "@/lib/utils/dates";
 import { REMIND_OPTIONS } from "@/lib/utils/remind-options";
 
 const INPUT =
@@ -16,6 +16,13 @@ export default function EventForm({ event, day, onClose }) {
   const [values, setValues] = useState(() => startingValues(event, day));
   const [errors, setErrors] = useState({});
   const [pending, startTransition] = useTransition();
+
+  // A notification the assistant set ("20 minutes before") that isn't in the list.
+  const custom = event && !event.allDay && event.remindBefore;
+  const choices =
+    custom && !REMIND_OPTIONS.some((o) => o.minutes === custom)
+      ? [...REMIND_OPTIONS, { minutes: custom, label: `${custom} minutes before` }]
+      : REMIND_OPTIONS;
 
   // Escape closes the form.
   useEffect(() => {
@@ -47,9 +54,10 @@ export default function EventForm({ event, day, onClose }) {
       start: v.allDay ? v.startDay : toTimestamp(v.startDay, v.startTime),
       end: v.allDay ? v.endDay : toTimestamp(v.endDay, v.endTime),
       // The <select> gives text: "" = no notification, "15" = 15 minutes before.
-      // An all-day event has no start time to count back from: it's 9 am that day or nothing.
+      // An all-day event has no start time to count back from: it's a time that day
+      // (9 am, unless the assistant set another) or nothing.
       remindBefore: v.remindBefore === "" ? null : v.allDay ? 0 : Number(v.remindBefore),
-      remindAt: v.allDay && v.remindBefore !== "" ? morningOf(v.startDay) : null,
+      remindAt: v.allDay && v.remindBefore !== "" ? toTimestamp(v.startDay, v.allDayTime) : null,
     };
     startTransition(async () => {
       const result = await saveEvent(payload);
@@ -131,9 +139,9 @@ export default function EventForm({ event, day, onClose }) {
           >
             <option value="">No notification</option>
             {values.allDay ? (
-              <option value="0">Notify me at 9 am that day</option>
+              <option value="0">Notify me at {values.allDayTime === "09:00" ? "9 am" : values.allDayTime} that day</option>
             ) : (
-              REMIND_OPTIONS.map((o) => (
+              choices.map((o) => (
                 <option key={o.minutes} value={o.minutes}>
                   Notify me {o.label.toLowerCase()}
                 </option>
@@ -201,7 +209,7 @@ export default function EventForm({ event, day, onClose }) {
 // What the form starts with: the event's current details, or sensible defaults.
 function startingValues(event, day) {
   if (!event) {
-    return { title: "", description: "", allDay: false, color: "blue", startDay: day, endDay: day, startTime: "09:00", endTime: "10:00", remindBefore: "0" };
+    return { title: "", description: "", allDay: false, color: "blue", startDay: day, endDay: day, startTime: "09:00", endTime: "10:00", remindBefore: "0", allDayTime: "09:00" };
   }
   const start = new Date(event.start);
   const end = new Date(event.end);
@@ -216,6 +224,7 @@ function startingValues(event, day) {
     startTime: event.allDay ? "09:00" : hhmm(start),
     endTime: event.allDay ? "10:00" : hhmm(end),
     remindBefore: event.remindBefore == null ? "" : String(event.remindBefore),
+    allDayTime: event.allDay && event.remindAt ? hhmm(new Date(event.remindAt)) : "09:00",
   };
 }
 

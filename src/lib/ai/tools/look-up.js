@@ -56,7 +56,7 @@ export async function lookUp({ what, from, to, query }, { userId, timeZone, toda
       .map((t) => {
         const due = t.dueDate ? `due ${withWeekday(t.dueDate)}` : "no due date";
         const state = t.done ? "done" : t.dueDate && t.dueDate < today ? "OVERDUE" : "open";
-        return `${t.title} (${state}, ${due}, ${t.priority} priority)`;
+        return `${t.title} (${state}, ${due}${t.remindTime ? ` at ${t.remindTime}` : ""}, ${t.priority} priority)`;
       });
     // Asking about certain days skips tasks without a day, so mention those.
     const undated = tasks.filter((t) => !t.done && !t.dueDate);
@@ -97,7 +97,7 @@ export async function lookUp({ what, from, to, query }, { userId, timeZone, toda
     const habits = await listHabits(userId);
     lines = habits
       .filter((h) => !h.archived)
-      .map((h) => `${h.name}: ${h.completions.includes(today) ? "done today" : "not done today"}, streak ${currentStreak(h.completions, today)} days`);
+      .map((h) => `${h.name}: ${h.completions.includes(today) ? "done today" : "not done today"}, streak ${currentStreak(h.completions, today)} days${h.remindTime ? `, notifies at ${h.remindTime}` : ""}`);
   }
 
   if (what === "notes") {

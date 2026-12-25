@@ -18,13 +18,11 @@ import { connectDB } from "@/lib/db/connect";
 import Event from "@/models/Event";
 import { deleteEventReminders, setEventReminder } from "@/lib/data/reminders";
 import { addDays } from "@/lib/utils/dates";
-import { REMIND_OPTIONS } from "@/lib/utils/remind-options";
 
 export const eventsTag = (userId) => `events:${userId}`;
 
 export const EVENT_COLORS = ["blue", "green", "red", "amber", "purple"];
 
-const REMIND_MINUTES = REMIND_OPTIONS.map((o) => o.minutes);
 
 function toPlain(doc) {
   return {
@@ -77,11 +75,14 @@ const EventSchema = z
     start: z.string(),
     end: z.string(),
     color: z.enum(EVENT_COLORS).optional().default("blue"),
-    // Minutes before the start; must be one of the choices the form offers.
+    // Minutes before the start, at most a day. The form offers a few choices; the
+    // assistant can set any ("meeting at 3, notify me at 2:40").
     // null = no notification. Left out = notify when it starts.
     remindBefore: z
       .number()
-      .refine((n) => REMIND_MINUTES.includes(n), { error: "Pick a reminder from the list." })
+      .int()
+      .min(0)
+      .max(1440, { error: "The notification can be at most a day before." })
       .nullable()
       .optional()
       .default(0),
@@ -182,9 +183,12 @@ export async function moveEvent(userId, eventId, { title, start, allDay, remindA
   if (start !== undefined) {
     const nowAllDay = allDay ?? old.allDay;
     if (nowAllDay) {
+      // An all-day event keeps the time of day it notifies at.
+      const moved = Date.parse(`${start}T00:00:00Z`) - Date.parse(old.start);
+      const keepTime = old.allDay && old.remindAt && !isNaN(moved) ? new Date(Date.parse(old.remindAt) + moved).toISOString() : null;
       // Keep the number of days (a 3-day holiday stays 3 days).
       const days = old.allDay ? Math.round((Date.parse(old.end) - Date.parse(old.start)) / 86_400_000) : 0;
-      Object.assign(input, { allDay: true, start, end: addDays(start, days), remindAt: remindAt ?? null });
+      Object.assign(input, { allDay: true, start, end: addDays(start, days), remindAt: keepTime ?? remindAt ?? null });
     } else {
       const length = old.allDay ? 60 * 60 * 1000 : Date.parse(old.end) - Date.parse(old.start);
       Object.assign(input, { allDay: false, start, end: new Date(Date.parse(start) + length).toISOString() });

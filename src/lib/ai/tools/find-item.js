@@ -44,7 +44,7 @@ export function describe(item) {
 export async function loadItems(kinds, { userId, timeZone, today }) {
   const load = {
     task: async () =>
-      (await listTasks(userId)).map((t) => ({ what: "task", id: t.id, name: t.title, done: t.done, dueDate: t.dueDate ?? "", priority: t.priority })),
+      (await listTasks(userId)).map((t) => ({ what: "task", id: t.id, name: t.title, done: t.done, dueDate: t.dueDate ?? "", time: t.remindTime ?? "", priority: t.priority })),
     // From a month back to a year ahead: older events are rarely changed.
     event: async () =>
       (await listEvents(userId, addDays(today, -30), addDays(today, 365))).map((e) => ({
@@ -66,7 +66,7 @@ export async function loadItems(kinds, { userId, timeZone, today }) {
       })),
     note: async () => (await listNotes(userId)).map((n) => ({ what: "note", id: n.id, name: n.title || n.content.slice(0, 60) })),
     habit: async () =>
-      (await listHabits(userId)).map((h) => ({ what: "habit", id: h.id, name: h.name, archived: h.archived, done: h.completions.includes(today) })),
+      (await listHabits(userId)).map((h) => ({ what: "habit", id: h.id, name: h.name, time: h.remindTime ?? "", archived: h.archived, done: h.completions.includes(today) })),
   };
   return (await Promise.all(kinds.map((kind) => load[kind]()))).flat();
 }

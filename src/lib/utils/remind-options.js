@@ -1,5 +1,5 @@
-// The choices for an event's "Remind me" option, shared by the event form
-// (browser) and the event checks (server), so the two lists can't drift apart.
+// The choices for an event's notification in the event form. The assistant can
+// also set other times; the form then shows that one as an extra choice.
 // `minutes` = how long before the event starts (1440 = 1 day).
 export const REMIND_OPTIONS = [
   { minutes: 0, label: "When it starts" },

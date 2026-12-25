@@ -33,7 +33,8 @@ export async function answer({ history, userId, timeZone, send, signal }) {
   const change = soundsLikeChange(last.content)
     ? " If I want to change, move, rename, delete, cancel or untick something I already have, use suggest_edit, suggest_delete or suggest_undone."
     : "";
-  last.content = `${last.content}\n\n(Now: ${withWeekday(today)}, ${timeIn(now, timeZone)}. Tomorrow: ${withWeekday(addDays(today, 1))}. If I'm telling you I did something, use suggest_done. If I'm asking about my data, including passwords in my notes, use look_up.${change})`;
+  const task = /\b(task|to-?do)s?\b/i.test(last.content) ? " What I call a task goes in suggest_task, with its time if I said one, not in suggest_event." : "";
+  last.content = `${last.content}\n\n(Now: ${withWeekday(today)}, ${timeIn(now, timeZone)}. Tomorrow: ${withWeekday(addDays(today, 1))}. If I'm telling you I did something, use suggest_done. If I'm asking about my data, including passwords in my notes, use look_up.${change}${task})`;
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const reply = await chat({ messages, tools, signal, onText: (text) => send({ type: "text", text }) });
@@ -117,8 +118,11 @@ function instructions(today) {
   return `You are the assistant inside Orbit, the user's personal organiser with tasks, events, reminders, notes and habits.
 
 When the user wants to add something, call the suggest_ tools, once for each thing, without looking anything up. A plain statement of a plan, such as "Lunch with Sam on Friday at 1pm", "Holiday on 3 March" or "I need to fix my bike", is also something to add.
-- Something to do every day, or anything the user calls a habit, is a habit, not a task. A habit needs only a name.
-- A task needs only a title. Never ask for its due date.
+- Something to do every day, or anything the user calls a habit, is a habit, not a task. A habit needs only a name; if the user said a time, pass it too.
+- Anything the user calls a task or to-do is a task, never an event, also when it has a time. So is a chore they do on their own, such as cooking, cleaning, shopping or paying a bill.
+- A task needs only a title. Never ask for its due date or time, but pass them if the user said them.
+- "Notify me at ..." together with a task, habit or event belongs in that same call: time for a habit, notifyTime for a task or event ("1 hour before" a 10:00 event is notifyTime 09:00). Don't add a reminder for it as well, unless the notification is on another day than the event. "Notify me at 5 to call mum" on its own is a reminder.
+- "At 7" without am or pm: pick what fits, such as 19:00 for dinner.
 - An event needs a day. A meeting or a reminder needs a day and a time. If the user didn't say one, ask for it. Never make one up.
 - The tool only shows the user a card, and they press the button themselves. You can't save anything, so never say something is added, saved, set, scheduled, changed, deleted or confirmed.
 
