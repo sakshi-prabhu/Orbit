@@ -1,8 +1,7 @@
-// The Today page: the assistant's question box, then everything for today
-// (tasks, events, reminders, habits) on one screen. It opens after login.
+// The Today page: the chat with the assistant, starting with its greeting.
+// It opens after login and when the installed app starts.
 //
-// Same shape as the other pages: the heading shows instantly, and the parts
-// that depend on the user and the clock load inside <Suspense>.
+// The greeting depends on the user and the clock, so it loads inside <Suspense>.
 import { Suspense } from "react";
 import { io } from "next/cache";
 import { getCurrentUser } from "@/lib/auth/dal";
@@ -13,11 +12,9 @@ export const metadata = { title: "Today · Orbit" };
 
 export default function TodayPage() {
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <Suspense fallback={<TodaySkeleton />}>
-        <TodayLoader />
-      </Suspense>
-    </div>
+    <Suspense fallback={<TodaySkeleton />}>
+      <TodayLoader />
+    </Suspense>
   );
 }
 

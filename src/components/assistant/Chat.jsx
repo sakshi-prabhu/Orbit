@@ -2,8 +2,11 @@
 // The chat: the conversation, the question box, and reading the streamed answer.
 // The conversation lives only on this page: reloading starts a new one.
 //
-// It sits at the top of the Today page. A long chat scrolls inside its own box,
-// so the day's lists below it stay in place.
+// It fills the Today page: the conversation scrolls, the question box stays at the bottom.
+//
+// The question box is ready for typing as soon as the page opens. On a computer
+// you can just type. Phones only open the keyboard after a tap on the page, so
+// there, until the chat starts, a tap anywhere on the empty part opens it.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -25,6 +28,7 @@ export default function Chat({ name = "", today = null }) {
   const [status, setStatus] = useState(null); // text while the assistant is busy, null when it's idle
   const request = useRef(null); // the running request, so Stop can cancel it
   const list = useRef(null); // the scrolling box
+  const input = useRef(null); // the question box
   const busy = status !== null;
 
   // Follow the answer as it grows, by scrolling the chat's box and not the page.
@@ -33,6 +37,27 @@ export default function Chat({ name = "", today = null }) {
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [messages.length, last?.content, last?.suggestions?.length, last?.error, status]);
+
+  // Ready to type when the page opens, and when you come back to Orbit from another app.
+  useEffect(() => {
+    const focus = () => input.current?.focus({ preventScroll: true });
+    // Coming back: don't take over from a card that's being edited.
+    const comeBack = () => document.visibilityState === "visible" && document.activeElement === document.body && focus();
+    focus();
+    document.addEventListener("visibilitychange", comeBack);
+    return () => document.removeEventListener("visibilitychange", comeBack);
+  }, []);
+
+  // When the keyboard opens the conversation gets shorter: keep its end in view.
+  const started = messages.length > 0;
+  useEffect(() => {
+    if (!started) return;
+    const observer = new ResizeObserver(() => {
+      if (document.activeElement === input.current) list.current.scrollTop = list.current.scrollHeight;
+    });
+    observer.observe(list.current);
+    return () => observer.disconnect();
+  }, [started]);
 
   // Changes the newest message, which is the answer being written.
   const updateAnswer = (change) => setMessages((list) => [...list.slice(0, -1), change(list.at(-1))]);
@@ -92,6 +117,7 @@ export default function Chat({ name = "", today = null }) {
     request.current = null;
     setStatus(null);
     setMessages([]);
+    input.current?.focus();
   }
 
   // changes: { status } after Add or No thanks, or an edited field such as { day }.
@@ -106,8 +132,8 @@ export default function Chat({ name = "", today = null }) {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      {messages.length > 0 && (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      {started && (
         <button
           type="button"
           onClick={newChat}
@@ -116,10 +142,18 @@ export default function Chat({ name = "", today = null }) {
           <SquarePen size={16} /> New chat
         </button>
       )}
-      {messages.length === 0 ? (
-        <Greeting name={name} today={today} onAsk={ask} />
+      {!started ? (
+        // my-auto (and not justify-center) keeps the top reachable when it has to scroll.
+        <div
+          onClick={(e) => !e.target.closest("a, button") && input.current?.focus()}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+        >
+          <div className="my-auto">
+            <Greeting name={name} today={today} onAsk={ask} />
+          </div>
+        </div>
       ) : (
-        <ul ref={list} className="flex max-h-[50dvh] flex-col gap-4 overflow-y-auto overscroll-contain pr-1" aria-live="polite">
+        <ul ref={list} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain pr-1" aria-live="polite">
           {messages.map((m, i) => (
             <li key={i} className={m.role === "user" ? "max-w-[85%] self-end" : "flex flex-col gap-2"}>
               {m.content && (
@@ -149,7 +183,9 @@ export default function Chat({ name = "", today = null }) {
         }}
         className="flex items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-2 focus-within:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-950"
       >
+        {/* 16px text on phones: iPhones zoom in on boxes with smaller text. */}
         <textarea
+          ref={input}
           rows={1}
           maxLength={4000}
           placeholder="Ask Orbit…"
@@ -164,7 +200,7 @@ export default function Chat({ name = "", today = null }) {
               ask(question);
             }
           }}
-          className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none"
+          className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-base outline-none md:text-sm"
         />
         {busy ? (
           <button type="button" onClick={() => request.current?.abort()} aria-label="Stop" className="rounded-lg bg-zinc-200 p-2 dark:bg-zinc-800">
@@ -196,6 +232,7 @@ function Greeting({ name, today, onAsk }) {
   const first = firstName(name);
   const hello = first ? `${greetingFor()}, ${first} 👋` : `${greetingFor()} 👋`;
   const summary = today ? summarize(pickToday(today, dayString())) : null;
+  const waiting = today?.unanswered.length ?? 0; // reminders ringing or missed
 
   return (
     <div className="flex flex-col gap-4">
@@ -209,6 +246,11 @@ function Greeting({ name, today, onAsk }) {
             {summary && <>{summary} </>}
             What can I help you with?
           </p>
+          {waiting > 0 && (
+            <Link href="/reminders" className="text-sm font-medium text-red-600 hover:underline dark:text-red-400">
+              {waiting === 1 ? "1 reminder is" : `${waiting} reminders are`} waiting for you →
+            </Link>
+          )}
         </div>
       </div>
       <div className="flex flex-wrap gap-2 sm:pl-12">

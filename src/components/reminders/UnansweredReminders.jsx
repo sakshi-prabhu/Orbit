@@ -1,6 +1,7 @@
 "use client";
 // Reminders that are ringing now, or rang out without an answer ("Missed").
-// At the top of Today and Reminders, until you press Done or Snooze.
+// At the top of Reminders, until you press Done or Snooze. (The greeting on Today
+// links here when there are any.)
 import { startTransition, useOptimistic, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { AlarmClock, Check } from "lucide-react";

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 export const navItems = [
-  // First: the page that opens after login, with the assistant and everything for today.
+  // First: the page that opens after login, with the assistant's chat.
   { href: "/today", label: "Today", icon: Sun },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/tasks", label: "Tasks", icon: CheckSquare },

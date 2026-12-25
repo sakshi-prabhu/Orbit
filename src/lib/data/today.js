@@ -1,4 +1,4 @@
-// Everything the Today page and the assistant's greeting need, loaded at once.
+// Everything the greeting on the Today page needs to sum up the day, loaded at once.
 //
 // The server doesn't know the user's time zone, so it can't tell which day is
 // "today" for them. It sends a little more than needed (events from yesterday to
