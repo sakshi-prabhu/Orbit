@@ -3,6 +3,7 @@
 // It runs in the browser so it can show errors and a "please wait" state,
 // but the real work happens in the server actions in src/app/actions/auth.js.
 // children = the Google button, which the page passes in because it runs on the server.
+import Image from "next/image";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
@@ -53,8 +54,9 @@ export function AuthCard({ subtitle, children }) {
   return (
     <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
       <div className="mb-6 text-center">
-        <div className="text-2xl font-bold tracking-tight">
-          <span className="text-indigo-600">●</span> Orbit
+        <div className="flex items-center justify-center gap-2 text-2xl font-bold tracking-tight">
+          <Image src="/icon.svg" alt="" width={32} height={32} priority unoptimized />
+          Orbit
         </div>
         <p className="mt-1 text-sm text-zinc-500">{subtitle}</p>
       </div>
