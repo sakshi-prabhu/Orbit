@@ -3,6 +3,7 @@
 // logged in, so it loads inside <Suspense>, with a grey placeholder meanwhile.
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { TASKS_MESSAGE_DEFAULT } from "@/lib/data/remind-time";
 import { listTasks } from "@/lib/data/tasks";
 import TaskBoard from "@/components/tasks/TaskBoard";
 
@@ -24,7 +25,7 @@ export default function TasksPage() {
 async function TasksLoader() {
   const user = await getCurrentUser();
   const tasks = await listTasks(user.id);
-  return <TaskBoard tasks={tasks} />;
+  return <TaskBoard tasks={tasks} dailyMessage={user.tasksMessage ?? TASKS_MESSAGE_DEFAULT} />;
 }
 
 function TasksSkeleton() {

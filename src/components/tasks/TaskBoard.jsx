@@ -5,6 +5,7 @@
 // screen right away, while the server action runs. When the server answers,
 // the page re-renders with the real data and the guess is replaced.
 import { useOptimistic, useState, startTransition } from "react";
+import Link from "next/link";
 import AddTaskForm from "./AddTaskForm";
 import TaskItem from "./TaskItem";
 import PushToggle from "@/components/reminders/PushToggle";
@@ -16,7 +17,7 @@ const FILTERS = [
   { key: "done", label: "Done", test: (t) => t.done },
 ];
 
-export default function TaskBoard({ tasks }) {
+export default function TaskBoard({ tasks, dailyMessage }) {
   const [filter, setFilter] = useState("active");
   const [shownTasks, applyOptimistic] = useOptimistic(tasks, (current, change) =>
     change.type === "delete"
@@ -47,7 +48,15 @@ export default function TaskBoard({ tasks }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <AddTaskForm />
+      <div className="flex flex-col gap-1.5">
+        <AddTaskForm />
+        <p className="px-1 text-xs text-zinc-500">
+          {dailyMessage === "off"
+            ? "Only tasks with a time notify you. The daily message is off. "
+            : `Tasks without a time are in one message at ${dailyMessage} on their day. For a task added later than that, pick a time. `}
+          <Link href="/settings#tasks-message" className="text-indigo-600 hover:underline dark:text-indigo-400">Change</Link>
+        </p>
+      </div>
       {shownTasks.some((t) => !t.done && t.dueDate) && <PushToggle onlyWhenOff />}
 
       <div className="flex gap-1 rounded-lg bg-zinc-100 p-1 text-sm dark:bg-zinc-900">

@@ -13,6 +13,7 @@ import { giveBackPasswordTry, takePasswordTry } from "@/lib/data/attempts";
 import { eventsTag } from "@/lib/data/events";
 import { habitsTag } from "@/lib/data/habits";
 import { notesTag } from "@/lib/data/notes";
+import { setTasksMessage } from "@/lib/data/remind-time";
 import { remindersTag } from "@/lib/data/reminders";
 import { tasksTag } from "@/lib/data/tasks";
 import { checkPassword, deleteUser, getAccount, renameUser, setPassword, setTimeZone } from "@/lib/data/users";
@@ -42,6 +43,14 @@ export async function saveTimeZone(timeZone) {
   if (!isTimeZone(timeZone)) return;
   await setTimeZone(userId, timeZone);
   updateTag(userTag(userId));
+}
+
+// The daily message about tasks: "18:30" or "off". Returns { ok } or { error }.
+export async function changeTasksMessage(value) {
+  const userId = await currentUserId();
+  const result = await setTasksMessage(userId, value);
+  updateTag(userTag(userId));
+  return result;
 }
 
 // Changes the password, or adds the first one to an account that only uses Google.

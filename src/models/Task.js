@@ -13,7 +13,7 @@ const taskSchema = new mongoose.Schema(
     // time, and storing a full Date could shift it to the day before in some time zones.
     dueDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
     // Optional: notify on the due day at this time ("16:00", the user's own clock), and
-    // the day that was sent. Without a time it's in the 9 am message. See src/lib/push/daily.js.
+    // the day that was sent. Without a time it's only in the daily message. See src/lib/push/daily.js.
     remindTime: { type: String, match: /^\d{2}:\d{2}$/ },
     notifiedOn: String,
     // When the task was ticked off; empty while it's still open.

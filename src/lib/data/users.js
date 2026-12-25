@@ -10,6 +10,7 @@ import Note from "@/models/Note";
 import PushSubscription from "@/models/PushSubscription";
 import Reminder from "@/models/Reminder";
 import Task from "@/models/Task";
+import { TASKS_MESSAGE_DEFAULT } from "./remind-time";
 
 // Everything that belongs to a user. A new model with a userId must be added here,
 // or its rows are left behind when someone deletes their account.
@@ -58,12 +59,18 @@ export async function connectGoogleUser({ googleId, email }, password) {
 
 // --- The Settings page -----------------------------------------------------------
 
-// { name, email, hasPassword, hasGoogle }, or null if there's no such user.
+// { name, email, hasPassword, hasGoogle, tasksMessage }, or null if there's no such user.
 export async function getAccount(userId) {
   await connectDB();
-  const user = await User.findById(userId).select("name email googleId +passwordHash").lean();
+  const user = await User.findById(userId).select("name email googleId tasksMessage +passwordHash").lean();
   if (!user) return null;
-  return { name: user.name, email: user.email, hasPassword: Boolean(user.passwordHash), hasGoogle: Boolean(user.googleId) };
+  return {
+    name: user.name,
+    email: user.email,
+    hasPassword: Boolean(user.passwordHash),
+    hasGoogle: Boolean(user.googleId),
+    tasksMessage: user.tasksMessage ?? TASKS_MESSAGE_DEFAULT,
+  };
 }
 
 export async function renameUser(userId, name) {

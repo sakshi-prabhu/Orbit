@@ -7,6 +7,7 @@ import InstallCard from "@/components/layout/InstallCard";
 import LogoutButton from "@/components/layout/LogoutButton";
 import PushToggle from "@/components/reminders/PushToggle";
 import { DeleteCard, PasswordCard, ProfileCard } from "@/components/settings/AccountSettings";
+import TasksMessageCard from "@/components/settings/TasksMessageCard";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { getAccount } from "@/lib/data/users";
 
@@ -39,6 +40,7 @@ async function Account() {
       <div className="flex min-w-0 flex-col gap-6">
         <ProfileCard account={account} />
         <PushToggle />
+        <TasksMessageCard saved={account.tasksMessage} />
         <InstallCard />
       </div>
       <div className="flex min-w-0 flex-col gap-6">

@@ -24,7 +24,9 @@ const userSchema = new mongoose.Schema(
     sessionsFrom: Date,
     // Such as "Asia/Kolkata", saved by the browser. For notifications (src/lib/push/daily.js).
     timeZone: { type: String, index: true },
-    // The last day ("YYYY-MM-DD") the morning message about due tasks was sent.
+    // When the daily message about tasks comes: "09:00", or "off". Missing = 9 am.
+    tasksMessage: { type: String, match: /^(off|\d{2}:\d{2})$/ },
+    // The last day ("YYYY-MM-DD") that message was sent.
     tasksNotifiedOn: String,
   },
   { timestamps: true }
