@@ -27,6 +27,8 @@ export const metadata = {
 };
 
 // The colour of the phone's status bar and browser bar, light or dark like the page.
+// public/manifest.json has no theme_color on purpose: it can only hold one colour, and
+// Android would paint its button bar (back, home) with it in light and dark mode alike.
 // viewportFit "cover" lets the page reach under an iPhone's rounded corners and
 // home bar; the bottom menu keeps clear of them (see MobileNav).
 export const viewport = {
