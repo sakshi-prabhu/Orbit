@@ -22,6 +22,7 @@ export async function addTask(prevState, formData) {
     priority: formData.get("priority"),
     dueDate: formData.get("dueDate"),
     remindTime: formData.get("remindTime") ?? undefined,
+    notes: formData.get("notes") ?? undefined,
   });
   if (result.errors) return { errors: result.errors };
 
@@ -38,14 +39,14 @@ export async function setTaskDone(taskId, done) {
   return result;
 }
 
-// editTask(id, { title?, priority?, dueDate?, remindTime? }): only the fields that changed.
+// editTask(id, { title?, notes?, priority?, dueDate?, remindTime? }): only the fields that changed.
 // dueDate "" removes the due day, remindTime "" the notification time. Returns { ok }, { errors } or { notFound }.
 export async function editTask(taskId, changes) {
   const userId = await currentUserId();
   // Keep only the fields this form can change (`done` has its own action),
   // and leave out missing ones, so they aren't overwritten with nothing.
   const allowed = {};
-  for (const key of ["title", "priority", "dueDate", "remindTime"]) {
+  for (const key of ["title", "notes", "priority", "dueDate", "remindTime"]) {
     if (changes?.[key] !== undefined) allowed[key] = changes[key];
   }
   const result = await updateTask(userId, taskId, allowed);

@@ -1,10 +1,11 @@
 "use client";
-// One row in the task list: checkbox, title, priority and due day, edit and
+// One row in the task list: checkbox, title, notes, priority and due day, edit and
 // delete buttons. Pressing edit turns the row into a small form (EditTaskForm).
 import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import RemindTimeField from "@/components/RemindTimeField";
 import { dayString } from "@/lib/utils/dates";
+import { dayForTime, NOTES_MAX } from "./task-form";
 
 const PRIORITY_STYLES = {
   high: "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400",
@@ -17,6 +18,7 @@ const ROW_BUTTON =
 
 export default function TaskItem({ task, onToggle, onEdit, onDelete }) {
   const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false); // all of the notes, or just the first two lines
   const due = describeDue(task.dueDate);
 
   if (editing) return <EditTaskForm task={task} onSave={onEdit} onClose={() => setEditing(false)} />;
@@ -38,6 +40,16 @@ export default function TaskItem({ task, onToggle, onEdit, onDelete }) {
         )}
         {task.done && task.completedAt && (
           <p className="text-xs text-zinc-400">{describeRemoval(task.completedAt)}</p>
+        )}
+        {task.notes && (
+          <button
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            title={open ? "Show less" : "Show all"}
+            className="mt-1 block w-full text-left text-xs text-zinc-600 dark:text-zinc-400"
+          >
+            <span className={`break-words whitespace-pre-wrap ${open ? "block" : "line-clamp-2"}`}>{task.notes}</span>
+          </button>
         )}
       </div>
 
@@ -61,7 +73,7 @@ export default function TaskItem({ task, onToggle, onEdit, onDelete }) {
 const FIELD =
   "rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 
-// The row while it's being edited: title, priority, due day.
+// The row while it's being edited: title, notes, priority, due day, notification time.
 // It stays open until the server says yes, so a refused change can be fixed.
 function EditTaskForm({ task, onSave, onClose }) {
   const [errors, setErrors] = useState([]);
@@ -75,11 +87,16 @@ function EditTaskForm({ task, onSave, onClose }) {
     const changes = {};
     const title = form.get("title").trim();
     if (title !== task.title) changes.title = title;
+    const notes = form.get("notes").replace(/\r\n/g, "\n").trim();
+    if (notes !== task.notes) changes.notes = notes;
     if (form.get("priority") !== task.priority) changes.priority = form.get("priority");
-    const dueDate = form.get("dueDate"); // "" = no due day
-    if ((dueDate || null) !== task.dueDate) changes.dueDate = dueDate;
+    let dueDate = form.get("dueDate"); // "" = no due day
     const remindTime = form.get("remindTime") || null;
-    if (remindTime !== task.remindTime) changes.remindTime = remindTime;
+    if (remindTime !== task.remindTime) {
+      changes.remindTime = remindTime;
+      if (remindTime && !dueDate) dueDate = dayForTime(remindTime);
+    }
+    if ((dueDate || null) !== task.dueDate) changes.dueDate = dueDate;
     // Removing the due day removes its notification time too.
     if (changes.dueDate === "" && remindTime === task.remindTime) changes.remindTime = null;
     if (Object.keys(changes).length === 0) return onClose();
@@ -134,6 +151,15 @@ function EditTaskForm({ task, onSave, onClose }) {
           <button type="button" onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
             Cancel
           </button>
+          <textarea
+            name="notes"
+            rows={3}
+            maxLength={NOTES_MAX}
+            defaultValue={task.notes}
+            placeholder="Notes…"
+            aria-label="Notes"
+            className="w-full resize-y rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-zinc-700"
+          />
         </div>
         {errors.map((msg) => (
           <p key={msg} className="px-2 text-xs text-red-600">{msg}</p>

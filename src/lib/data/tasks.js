@@ -80,7 +80,8 @@ const dueDate = z.preprocess(
 
 const NewTaskSchema = z.object({
   title: z.string().trim().min(1, { error: "Give the task a title." }).max(200),
-  notes: z.string().max(5000).optional(),
+  // Forms send line breaks as "\r\n"; keep plain "\n", like the text box itself uses.
+  notes: z.string().transform((v) => v.replace(/\r\n/g, "\n").trim()).pipe(z.string().max(5000, { error: "Notes can be at most 5000 characters." })).optional(),
   priority: z.enum(["low", "medium", "high"]).optional(),
   dueDate: dueDate.optional(),
   remindTime: remindTime.optional(), // only with a due day

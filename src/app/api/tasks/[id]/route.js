@@ -1,5 +1,5 @@
 // /api/tasks/<id>: change or delete one task.
-//   PATCH  /api/tasks/<id>   body: any of { title, done, priority, dueDate, notes } -> { task }
+//   PATCH  /api/tasks/<id>   body: any of { title, notes, done, priority, dueDate, remindTime } -> { task }
 //   DELETE /api/tasks/<id>   -> 204 (no body)
 // [id] in the folder name means "any value here"; Next.js passes it in `params`.
 import { revalidateTag } from "next/cache";
