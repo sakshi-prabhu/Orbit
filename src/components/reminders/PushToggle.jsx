@@ -1,7 +1,7 @@
 "use client";
 // The "Notifications on this device" card, on the Reminders, Calendar, Habits, Tasks, Today and Settings pages.
 // All but Settings pass onlyWhenOff: there it only warns that reminders can't reach
-// this device, and goes away once notifications are on. The sound, Test and Turn off are always in Settings.
+// this device, and goes away once notifications are on. The sound and Turn off are always in Settings.
 //
 // Turning notifications on takes four steps, all in the browser except the last:
 //   1. register the service worker (public/sw.js), the script that shows notifications;
@@ -10,10 +10,9 @@
 //   4. send that address to our server, which stores it (savePushSubscription).
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BellOff, BellRing, Send } from "lucide-react";
+import { BellOff, BellRing } from "lucide-react";
 import AlertSettings from "./AlertSettings";
-import PushLog from "./PushLog";
-import { removePushSubscription, savePushSubscription, sendTestPush } from "@/app/actions/reminders";
+import { removePushSubscription, savePushSubscription } from "@/app/actions/reminders";
 import { isAppleTouch, runsAsApp } from "@/lib/utils/install";
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -85,13 +84,6 @@ export default function PushToggle({ onlyWhenOff = false }) {
     setBusy(false);
   }
 
-  async function test() {
-    setBusy(true);
-    const { delivered } = await sendTestPush();
-    setNote(delivered ? "Test sent. It should pop up in a moment." : "No device got it. Try turning notifications off and on.");
-    setBusy(false);
-  }
-
   // Also hidden while checking, so it doesn't flash up when notifications are already on.
   if (onlyWhenOff && (status === "on" || status === "checking")) return null;
 
@@ -122,19 +114,13 @@ export default function PushToggle({ onlyWhenOff = false }) {
           </button>
         )}
         {status === "on" && (
-          <>
-            <button onClick={test} disabled={busy} className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 disabled:opacity-60 dark:hover:bg-zinc-800">
-              <Send size={14} /> Test
-            </button>
-            <button onClick={turnOff} disabled={busy} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-500 hover:bg-zinc-100 disabled:opacity-60 dark:hover:bg-zinc-800">
-              Turn off
-            </button>
-          </>
+          <button onClick={turnOff} disabled={busy} className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-500 hover:bg-zinc-100 disabled:opacity-60 dark:hover:bg-zinc-800">
+            Turn off
+          </button>
         )}
       </div>
       {note && <p className="text-xs text-zinc-500">{note}</p>}
       {status === "on" && <AlertSettings />}
-      {status === "on" && <PushLog />}
     </section>
   );
 }

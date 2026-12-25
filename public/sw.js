@@ -24,6 +24,8 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys()) if (key.startsWith("orbit-offline") && key !== CACHE) await caches.delete(key);
+      // The list of arrival times that Settings used to show.
+      await caches.open("orbit-settings").then((cache) => cache.delete("/push-log.json")).catch(() => {});
       await self.clients.claim();
     })()
   );
@@ -54,7 +56,6 @@ self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
   event.waitUntil(
     (async () => {
-      const receivedAt = Date.now();
       const alert = await loadAlert();
       const page = alert.sound === "silent" ? null : await findPageThatCanPlay();
       // Orbit's own sound, from an open page. The notification itself is then
@@ -81,21 +82,10 @@ self.addEventListener("push", (event) => {
         // Browsers refuse a silent notification that vibrates; the page does it then.
         ...(silent ? { silent: true } : { vibrate: alert.vibrate ? [200, 100, 200] : [] }),
       });
-      await logPush({ sentAt: data.sentAt, receivedAt, orbitSound: Boolean(page) }).catch(() => {});
       await refreshPages();
     })()
   );
 });
-
-// Remembers, on this device only, when the last notifications were sent and when they
-// got here. Settings shows it, to tell a late notification from a quiet one.
-// Read by src/lib/utils/reminder-alert.js (loadPushLog).
-async function logPush(entry) {
-  const cache = await caches.open("orbit-settings");
-  const saved = await cache.match("/push-log.json");
-  const log = [entry, ...(saved ? await saved.json() : [])].slice(0, 12);
-  await cache.put("/push-log.json", Response.json(log));
-}
 
 // The sound and vibration chosen on this device. Saved by
 // src/lib/utils/reminder-alert.js; keep the names and defaults the same there.

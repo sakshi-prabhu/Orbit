@@ -26,13 +26,6 @@ export async function saveAlert(alert) {
   await (await caches.open(SETTINGS_CACHE)).put(SETTINGS_KEY, Response.json(alert));
 }
 
-// The last notifications this device got, newest first, written by public/sw.js:
-// [{ sentAt, receivedAt, orbitSound }], times in milliseconds.
-export async function loadPushLog() {
-  const saved = await (await caches.open(SETTINGS_CACHE)).match("/push-log.json");
-  return saved ? saved.json() : [];
-}
-
 // --- Sounds --------------------------------------------------------------------
 // Made from notes, so there are no sound files to download.
 // at = when the note starts and length = how long it rings, both in seconds.

@@ -5,7 +5,7 @@
 // Browsers do this differently:
 //   - Chrome, Edge, Android: we get a signal and can show our own Install button;
 //   - iPhone and iPad (Safari): no button is possible, so we explain the steps;
-//   - already running as an app: we just say so.
+//   - already running as an app: nothing to install, so the card is hidden.
 import { useEffect, useState } from "react";
 import { Check, Download, Share } from "lucide-react";
 import { useInstallPrompt } from "./ServiceWorker";
@@ -21,16 +21,17 @@ export default function InstallCard() {
   // page has opened, too late for the browser's own jump, so it scrolls itself into view.
   useEffect(() => {
     if (window.location.hash === "#install") document.getElementById("install")?.scrollIntoView();
-  }, []);
+  }, [isBrowser]);
 
-  if (!isBrowser) return <Card />;
+  // Only the browser knows whether Orbit is installed.
+  if (!isBrowser || (runsAsApp() && !justInstalled)) return null;
 
-  if (runsAsApp() || justInstalled) {
+  if (justInstalled) {
     return (
       <Card>
         <p className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
           <Check size={16} className="text-emerald-600" />
-          {justInstalled ? "Installed. Open Orbit from your home screen or app list." : "You're using Orbit as an app."}
+          Installed. Open Orbit from your home screen or app list.
         </p>
       </Card>
     );

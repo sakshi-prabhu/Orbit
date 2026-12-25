@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
 import { requireUserId } from "@/lib/auth/dal";
 import { createReminder, deleteReminder, remindersTag, stopReminder, updateReminder } from "@/lib/data/reminders";
-import { pushToUser, removeSubscription, saveSubscription } from "@/lib/push/send";
+import { removeSubscription, saveSubscription } from "@/lib/push/send";
 
 async function currentUserId() {
   const userId = await requireUserId();
@@ -64,16 +64,4 @@ export async function removePushSubscription(endpoint) {
   const userId = await currentUserId();
   await removeSubscription(userId, endpoint);
   return { ok: true };
-}
-
-// The "Send a test" button. Returns how many of your devices got it.
-export async function sendTestPush() {
-  const userId = await currentUserId();
-  const delivered = await pushToUser(userId, {
-    title: "Orbit",
-    body: "Notifications are working 🎉",
-    url: "/reminders",
-    tag: "orbit-test",
-  });
-  return { delivered };
 }

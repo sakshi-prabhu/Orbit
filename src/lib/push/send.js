@@ -88,7 +88,7 @@ export async function pushToUser(userId, payload, topic) {
         // "normal", a locked phone that's saving battery may only get it once unlocked.
         await sendNotification(
           { endpoint: sub.endpoint, keys: sub.keys },
-          JSON.stringify({ ...payload, sentAt: Date.now() }), // sentAt: see logPush in public/sw.js
+          JSON.stringify(payload),
           { TTL: 60 * 60, urgency: "high", ...(topic && { topic }) }
         );
         return true;
